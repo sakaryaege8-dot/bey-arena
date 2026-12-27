@@ -1,5 +1,4 @@
 import { R, gauge } from './sim.js';
-import { TOPS } from './tops.js';
 
 // Basit ama kenara dikkat eden rakip
 export class Bot {
@@ -30,7 +29,7 @@ export class Bot {
     this.think -= dt;
     if (this.think <= 0) {
       this.think = 0.35 + rnd() * 0.6;
-      const weak = t.spin < o.spin - 15 && TOPS[t.kind].id !== 'ejder';
+      const weak = t.spin < o.spin - 15;
       this.plan = rnd() < (weak ? 0.45 : 0.8) * (0.6 + this.skill * 0.4) ? 'attack' : 'circle';
       this.side = rnd() < 0.5 ? -1 : 1;
     }

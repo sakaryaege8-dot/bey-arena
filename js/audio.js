@@ -1,4 +1,6 @@
 // Bütün sesler WebAudio ile anlık üretilir, dosya yok.
+import { TOPS } from './tops.js';
+
 let ctx, master, noise;
 const hums = [];
 export let muted = localStorage.getItem('bey-mute') === '1';
@@ -93,18 +95,20 @@ export function sound(e) {
     case 'launch': hiss(0.35, 0.5, 700, 5000, 2); break;
     case 'dash': hiss(0.28, 0.42, 700, 4200, 1.2); tone(95, 0.2, 0.3, 'sine', 190); break;
     case 'cast': tone(70, 1.15, 0.3, 'sawtooth', 620); tone(140, 1.15, 0.16, 'square', 1240); hiss(1.15, 0.28, 250, 6500, 1.4); for (let k = 0; k < 9; k++) tone(500 + k * 130, 0.1, 0.05, 'triangle', 900 + k * 160, 0.1 + k * 0.11); break;
-    case 'special': tone(75, 0.9, 0.75, 'sine', 30); hiss(0.7, 0.7, 5000, 250, 0.5); tone(240, 0.5, 0.2, 'sawtooth', 60); break;
-    case 'boom': tone(95, 1.3, 1, 'sine', 24); hiss(1.3, 1, 1800, 90, 0.4); hiss(0.25, 0.8, 5500, 900, 0.5); tone(58, 0.9, 0.5, 'triangle', 28, 0.05); break;
-    case 'gust': hiss(0.9, 0.9, 500, 4800, 0.6); tone(110, 0.8, 0.6, 'sine', 40); break;
-    case 'strike': hiss(0.16, 0.8, 7500, 1500, 0.6); tone(1500, 0.14, 0.18, 'sawtooth', 160); tone(80, 0.25, 0.45, 'sine', 40); break;
+    case 'special':
+      if (TOPS[e.v]?.id === 'drago') { tone(160, 2.3, 0.28, 'sawtooth', 90); tone(320, 2.3, 0.14, 'square', 210); for (let k = 0; k < 9; k++) hiss(0.34, 0.5, 2600, 1400, 0.7, k * 0.25); }
+      tone(75, 0.9, 0.75, 'sine', 30); hiss(0.7, 0.7, 5000, 250, 0.5); tone(240, 0.5, 0.2, 'sawtooth', 60); break;
     case 'clash': [1, 1.41, 2.2, 3.3].forEach((m, k) => tone(520 * m, 0.9 / (k * 0.5 + 1), 0.2, 'triangle')); hiss(0.5, 0.9, 5200, 700, 0.6); tone(85, 0.7, 0.9, 'sine', 32); tone(110, 2.2, 0.16, 'sawtooth', 440); break;
     case 'mash': tone(380 + Math.min(20, e.v) * 38, 0.09, 0.15, e.i ? 'triangle' : 'square', 700 + e.v * 40); hiss(0.07, 0.3, 3800, 1800, 1); break;
     case 'clashEnd': tone(100, 1, 1, 'sine', 26); hiss(0.9, 1, 4500, 140, 0.4); [660, 880, 1320].forEach((f, k) => tone(f, 0.3, 0.13, 'square', f, 0.12 + k * 0.08)); break;
+    case 'venom': for (let k = 0; k < 3; k++) hiss(0.35, 0.5, 6500 - k * 900, 2500, 3, k * 0.05); if (e.v) { tone(130, 0.3, 0.6, 'sawtooth', 45); tone(900, 0.5, 0.12, 'sine', 180, 0.06); } break;
+    case 'pulse': tone(70, 0.5, 0.6, 'sine', 45); hiss(0.5, 0.45, 900, 200, 0.6); break;
+    case 'nova': tone(95, 1.5, 1, 'sine', 22); hiss(1.5, 1, 2200, 80, 0.4); hiss(0.3, 0.8, 6000, 900, 0.5); [330, 440, 660].forEach((f) => tone(f, 1.1, 0.1, 'triangle', f * 1.5)); break;
+    case 'mirage': tone(1200 + e.v * 180, 0.16, 0.16, 'square', 300); hiss(0.18, 0.5, 5200, 1500, 1); tone(90, 0.2, 0.4, 'sine', 45); break;
     case 'slash': hiss(0.2, 0.55, 1200, 6500, 1.6); if (e.v) { [1, 1.5, 2.3, 3.1].forEach((m, k) => tone(820 * m, 0.5 / (k + 1), 0.16, 'triangle')); tone(90, 0.3, 0.6, 'sine', 40); } break;
     case 'feather': hiss(0.1, 0.25, 5000, 8000, 3); tone(1700 + Math.random() * 500, 0.09, 0.07, 'triangle', 900); break;
     case 'ram': hiss(0.4, 0.7, 700, 6000, 0.8); tone(110, 0.4, 0.5, 'sawtooth', 420); break;
     case 'bite': tone(170, 0.55, 0.45, 'sawtooth', 48); hiss(0.45, 0.7, 2600, 280, 0.7); tone(75, 0.4, 0.6, 'sine', 32); break;
-    case 'frozen': for (let k = 0; k < 7; k++) tone(1500 + Math.random() * 2600, 0.35, 0.07, 'sine', 1200, k * 0.035); hiss(0.4, 0.3, 7000, 3500, 2); break;
     case 'burst': hiss(0.7, 0.9, 4000, 300, 0.5); tone(160, 0.6, 0.7, 'sine', 32); for (let k = 0; k < 6; k++) tone(900 + Math.random() * 2200, 0.2, 0.09, 'triangle', 400, 0.08 + k * 0.07); break;
     case 'out': hiss(0.5, 0.45, 2500, 300); tone(420, 0.6, 0.2, 'sawtooth', 70); break;
     case 'stop': tone(300, 0.5, 0.2, 'triangle', 70); break;

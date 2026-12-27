@@ -17,7 +17,7 @@ let sim = null, bots = [], view = null, net = null, paused = false;
 let arena = +localStorage.getItem('bey-arena') || 0;
 if (!arenaOk(arena)) arena = 0;
 let closed = localStorage.getItem('bey-closed') === '1';
-let picks = [0, 3], ready = [false, false], names = ['Oyuncu 1', 'Oyuncu 2'];
+let picks = [0, 1], ready = [false, false], names = ['Oyuncu 1', 'Oyuncu 2'];
 let snaps = [], offset = null, sendAt = 0, outbox = [], lastMove = '', inviteUrl = '';
 let launched = [false, false], lastBeep = -1, lastPhase = '';
 

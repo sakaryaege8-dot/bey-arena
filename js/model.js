@@ -21,21 +21,6 @@ function plate(shape, depth, bevel = 0.05) {
 }
 
 const saw = (a, n) => ((a * n / TAU) % 1 + 1) % 1;
-const lerpPts = (p, pts) => {
-  for (let i = 1; i < pts.length; i++) if (p <= pts[i][0]) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-    return y0 + (y1 - y0) * (p - x0) / (x1 - x0);
-  }
-  return pts.at(-1)[1];
-};
-
-const OUTLINE = {
-  ejder: (a) => 0.82 + 0.4 * Math.pow(saw(a, 3), 1.5) - (saw(a, 3) > 0.94 ? (saw(a, 3) - 0.94) * 5 : 0),
-  kale: (a) => 1.06 + 0.1 * Math.tanh(4 * Math.cos(6 * a)),
-  anka: (a) => 0.98 + 0.18 * Math.pow(Math.sin(saw(a, 7) * Math.PI / 2), 3),
-  kurt: (a) => lerpPts(saw(a, 4), [[0, 0.86], [0.35, 1.2], [0.42, 1.02], [0.8, 1.2], [1, 0.86]]),
-};
-
 const poly = (pts, k = 1) => {
   const s = new THREE.Shape();
   pts.forEach(([x, y], i) => (i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k)));
@@ -43,22 +28,8 @@ const poly = (pts, k = 1) => {
   return s;
 };
 
-function emblem(id) {
-  if (id === 'kurt') return poly([[0.35, 1], [-0.6, -0.1], [-0.05, -0.1], [-0.35, -1], [0.6, 0.2], [0.05, 0.2]], 0.3);
-  if (id === 'kale') return polar((a) => 0.17 + 0.13 * Math.abs(Math.cos(3 * a)), 60);
-  if (id === 'anka') return polar((a) => 0.1 + 0.2 * saw(a, 3), 90);
-  const s = new THREE.Shape(); // alev
-  s.moveTo(0, 0.34);
-  s.bezierCurveTo(0.05, 0.12, 0.28, 0.08, 0.22, -0.12);
-  s.bezierCurveTo(0.18, -0.3, -0.18, -0.3, -0.22, -0.1);
-  s.bezierCurveTo(-0.25, 0.04, -0.12, 0.08, -0.1, 0.2);
-  s.bezierCurveTo(-0.04, 0.12, -0.02, 0.2, 0, 0.34);
-  return s;
-}
-
 const cache = new Map();
 
-// Parçalar ayrı mesh: parçalanma anında tek tek savrulurlar.
 // ---- Ayrıntılı katmanlı modeller ----
 const turn = (pts, a, k = 1) => pts.map(([x, y]) => [(x * Math.cos(a) - y * Math.sin(a)) * k, (x * Math.sin(a) + y * Math.cos(a)) * k]);
 const sym = (list, n, off = 0) => { const o = []; for (let i = 0; i < n; i++) for (const p of list) o.push(poly(turn(p, off + i / n * TAU))); return o; };
@@ -77,6 +48,82 @@ function detailed(id) {
   const driver = (m) => [[[new THREE.LatheGeometry(v2([[0, 0], [0.09, 0.01], [0.2, 0.14], [0.22, 0.2], [0.42, 0.26], [0.5, 0.4], [0, 0.42]]), 32), m]], 0];
   const forge = (m) => [[[new THREE.LatheGeometry(v2([[0, 0.38], [0.72, 0.38], [0.94, 0.42], [0.98, 0.5], [0.92, 0.56], [0, 0.56]]), 48), m]], 0];
   const dark = metal(0x23272f, 0.42);
+
+  const ringOf = (fo, fi, n = 220) => { const s = polar(fo, n), h = new THREE.Path(); for (let i = 0; i < n; i++) { const a = i / n * TAU, r = fi(a); i ? h.lineTo(Math.cos(a) * r, Math.sin(a) * r) : h.moveTo(r, 0); } h.closePath(); s.holes.push(h); return s; };
+  const hex = (r, h) => new THREE.CylinderGeometry(r, r, h, 6).translate(0, h / 2, 0);
+
+  if (id === 'kobra') {
+    const steel = metal(0x66757a, 0.36), purple = clear(0x6a2be0, 0.84, 0.2), violet = clear(0x9a5cff, 0.8, 0.22), red = gloss(0xc8102e), white = gloss(0xf3efe6), green = glow(0x22c832, 0.75), black = gloss(0x0c100d);
+    const strand = (ph, amp = 0.085, w = 0.075) => ringOf((a) => 0.79 + amp * Math.sin(9 * a + ph) + w, (a) => 0.79 + amp * Math.sin(9 * a + ph) - w);
+    const vane = (k) => { const s = new THREE.Shape(), a0 = k * TAU / 3, n = 26; for (let i = 0; i <= n; i++) { const u = i / n, a = a0 + u * 1.85, r = 1.1 + 0.14 * u; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } for (let i = n; i >= 0; i--) { const u = i / n, a = a0 + u * 1.85; s.lineTo(Math.cos(a) * 0.95, Math.sin(a) * 0.95); } s.closePath(); return s; };
+    const snake = [[0.66, -0.12], [0.86, -0.17], [1.02, -0.07], [1.05, 0.03], [0.98, 0.12], [0.82, 0.14], [0.66, 0.1]];
+    const hood = [[0, 0.25], [0.07, 0.24], [0.11, 0.17], [0.2, 0.09], [0.21, -0.02], [0.13, -0.12], [0.06, -0.15], [0.09, -0.21], [0.2, -0.2], [0.21, -0.12], [0.26, -0.16], [0.21, -0.27], [0, -0.28]];
+    return [driver(dark), [[[plate([0, 1, 2].map(vane), 0.24, 0.035), steel], [plate([0, 1, 2].map((k) => arc(1.02, 1.07, k * TAU / 3 + 0.25, k * TAU / 3 + 1.2)), 0.28, 0.008), dark]], 0.44],
+      [[[plate(ringOf(() => 0.97, () => 0.3, 90), 0.12, 0.03), purple]], 0.58],
+      [[[plate(strand(0), 0.1, 0.035), violet]], 0.76], [[[plate(strand(Math.PI), 0.1, 0.035), purple]], 0.82],
+      [[[plate(strand(Math.PI / 2, 0.1, 0.045), 0.08, 0.025), clear(0xb98aff, 0.75, 0.2)]], 0.92],
+      [[[plate(sym([snake], 3, 0.45), 0.13, 0.035), violet], [plate(sym([[[0.88, 0.05], [0.94, 0.08], [0.95, 0.03]], [[0.88, -0.07], [0.94, -0.05], [0.95, -0.1]]], 3, 0.45), 0.16, 0.006), glow(0x5dff3a, 1.8)]], 0.94],
+      [[[hex(0.42, 0.12), white], [hex(0.37, 0.14), red]], 0.98],
+      [[[plate(poly([...hood, ...mirror(hood).slice(1)]), 0.02, 0.008), green], [plate([[0.045, 0.15], [-0.045, 0.15]].map(([x, y]) => poly([[x - 0.022, y], [x, y + 0.02], [x + 0.022, y], [x, y - 0.016]])), 0.035, 0.003), glow(0xffe23a, 1.6)], [plate([poly([[-0.03, 0.05], [0.03, 0.05], [0.012, -0.08], [-0.012, -0.08]]), poly([[0.1, 0.05], [0.15, 0.02], [0.1, -0.05]]), poly([[-0.1, 0.05], [-0.1, -0.05], [-0.15, 0.02]])], 0.032, 0.003), black]], 1.13],
+    ];
+  }
+
+  if (id === 'drago') {
+    const pearl = gloss(0xe4e8f2, { metalness: 0.4 }), red = gloss(0xc0102a), gold = metal(0xd98a1e, 0.32), black = gloss(0x101218), blue = clear(0x1440e8, 0.92, 0.3), steel = metal(0x59606b, 0.4);
+    const R3 = (l, off = 0) => sym(l.map((p) => mirror(p)), 3, off);   // ters dönüş yönü
+    const crest = [[0.36, -0.62], [0.72, -0.62], [1.0, -0.34], [1.12, 0.04], [1.08, 0.42], [0.9, 0.74], [0.62, 0.98], [0.28, 1.12], [0.44, 0.92], [0.5, 0.74], [0.66, 0.62], [0.62, 0.46], [0.8, 0.36], [0.76, 0.12], [0.84, -0.04], [0.68, -0.26], [0.5, -0.38]];
+    const panel = [[0.86, -0.1], [1.0, 0.08], [0.98, 0.4], [0.82, 0.68], [0.62, 0.84], [0.72, 0.66], [0.84, 0.42], [0.87, 0.16]];
+    const claw = [[0.82, 0.62], [0.96, 0.56], [1.04, 0.64], [1.13, 0.58], [1.18, 0.7], [1.1, 0.78], [1.12, 0.9], [1.0, 0.92], [0.98, 1.03], [0.86, 1.0], [0.78, 1.08], [0.7, 0.96], [0.76, 0.8]];
+    const tribal = [[0.42, 0.12], [0.6, 0.2], [0.72, 0.1], [0.66, 0.28], [0.76, 0.34], [0.58, 0.36], [0.56, 0.5], [0.48, 0.34], [0.34, 0.36]];
+    const eye = [[0.9, 0.18], [0.97, 0.3], [0.93, 0.36], [0.88, 0.28]];
+    const drake = [[-0.2, -0.2], [-0.06, -0.12], [0.03, -0.17], [0.1, -0.08], [0.04, 0], [-0.08, 0.02], [-0.12, 0.12], [-0.03, 0.2], [0.02, 0.15], [0.1, 0.24], [0.12, 0.15], [0.23, 0.13], [0.15, 0.08], [0.21, 0.02], [0.08, 0.06], [0, 0.09], [-0.03, 0.06], [0.1, 0.02], [0.18, -0.08], [0.12, -0.22], [0, -0.25], [-0.1, -0.21]];
+    return [driver(dark), forge(steel),
+      [[[plate(R3([claw]), 0.2, 0.035), gold], [plate(polar((a) => 0.93 + 0.03 * Math.cos(6 * a), 120), 0.12, 0.03), red]], 0.56],
+      [[[plate(R3([[[0.8, -0.44], [1.06, -0.2], [1.16, 0.12], [1.13, 0.46], [0.96, 0.76], [0.86, 0.6], [0.9, 0.2], [0.8, -0.1]]]), 0.14, 0.03), red]], 0.66],
+      [[[plate(R3([crest]), 0.14, 0.045), pearl]], 0.78],
+      [[[plate(R3([panel]), 0.03, 0.012), red], [plate(R3([eye]), 0.05, 0.005), glow(0xffb02a, 1.7)]], 0.96],
+      [[[plate(polar((a) => 0.5 + 0.03 * Math.cos(3 * a), 90), 0.12, 0.03), pearl], [plate(R3([tribal], 0.5), 0.05, 0.006), black]], 0.92],
+      [[[hex(0.36, 0.14), metal(0x9fb2e8, 0.2)], [hex(0.33, 0.17), blue]], 1.03],
+      [[[plate(poly(turn(drake, 0, 1.05)), 0.02, 0.006), glow(0xf4f8ff, 1.05)]], 1.21],
+    ];
+  }
+
+  if (id === 'gunes') {
+    const copper = metal(0xc23a12, 0.26), ember = metal(0xe8641c, 0.28), amber = clear(0xffa21c, 0.72, 0.3), honey = clear(0xffc850, 0.68, 0.28), red = clear(0xc4141a, 0.94, 0.25), sun = glow(0xffd23a, 1.25);
+    const petal = [[0.74, -0.2], [0.98, -0.16], [1.13, 0.0], [1.17, 0.2], [1.08, 0.44], [1.02, 0.28], [0.92, 0.12], [0.76, 0.04]];
+    const wave = Array.from({ length: 2 }, (_, k) => turn([[0.5, -0.2], [0.72, -0.26], [0.92, -0.1], [0.94, 0.16], [0.8, 0.36], [0.84, 0.16], [0.72, 0.06], [0.66, 0.22], [0.52, 0.3], [0.56, 0.08]], k * 0.78));
+    const plume = [0, 1, 2, 3, 4].map((k) => turn([[0.46, -0.04], [0.8 - k * 0.02, -0.07], [0.9 - k * 0.02, 0], [0.8 - k * 0.02, 0.05], [0.46, 0.04]], -0.3 + k * 0.15));
+    const rays = polar((a) => { const p = saw(a + 0.18 * Math.sin(a * 8), 8); return 0.13 + 0.13 * Math.pow(1 - Math.abs(p - 0.5) * 2, 1.4); }, 200);
+    const swirl = Array.from({ length: 6 }, (_, k) => poly(turn([[0.02, 0], [0.07, -0.025], [0.105, 0.02], [0.08, 0.05], [0.075, 0.02], [0.04, 0.018]], k / 6 * TAU)));
+    rays.holes.push(new THREE.Path().absarc(0, 0, 0.118, 0, TAU, true));
+    return [driver(metal(0x5a2415, 0.4)), forge(metal(0x9a4a24)),
+      [[[plate(sym([petal], 10), 0.13, 0.04), copper]], 0.6], [[[plate(sym([petal.map(([x, y]) => [x * 0.97, y])], 10, 0.31), 0.1, 0.035), ember]], 0.7],
+      [[[plate(polar((a) => 0.82 + 0.05 * Math.sin(4 * a), 160), 0.1, 0.03), amber]], 0.76],
+      [[[plate(sym(wave, 2, 0.35), 0.09, 0.03), honey], ...spots(0.76, 0.045, 0.16, [0.2, 0.95, 1.9, 3.34, 4.09, 5.04], 10).map((g) => [g, metal(0xf2c890, 0.2)])], 0.88],
+      [[[plate(sym(plume, 2, 2.1), 0.07, 0.018), ember]], 0.92],
+      [[[hex(0.4, 0.12), metal(0xe07a30, 0.25)], [hex(0.36, 0.15), red]], 0.96],
+      [[[plate(rays, 0.02, 0.006), sun], [plate(swirl, 0.02, 0.004), sun]], 1.12],
+    ];
+  }
+
+  if (id === 'serap') {
+    const navy = gloss(0x2a3274, { metalness: 0.3 }), gold = metal(0xe3ab2c, 0.28), pale = metal(0xf2d583, 0.26), amber = clear(0xff9a14, 0.82, 0.25), glass = clear(0xe8d8c4, 0.45, 0.05), silver = metal(0xc9d0da, 0.2), teal = clear(0x0b8f92, 0.95, 0.5), red = glow(0xff2a1a, 0.9);
+    const edge = (a) => 1.03 + 0.11 * Math.pow(saw(a, 3), 2.2) + 0.055 * saw(a, 24) - (saw(a, 3) > 0.95 ? (saw(a, 3) - 0.95) * 2 : 0);
+    const flame = (a) => 0.94 + 0.075 * Math.pow(saw(a, 15), 1.5) + 0.05 * saw(a, 3);
+    const head = [[0.14, 0.3], [0.3, 0.34], [0.36, 0.5], [0.46, 0.42], [0.62, 0.44], [0.54, 0.36], [0.72, 0.3], [0.58, 0.26], [0.7, 0.14], [0.52, 0.16], [0.6, 0], [0.42, 0.1], [0.3, 0.18]];
+    const tail = [[-0.2, 0.06], [-0.46, 0.16], [-0.66, 0.06], [-0.7, -0.16], [-0.56, -0.36], [-0.32, -0.46], [0, -0.5], [0.2, -0.42], [0.02, -0.4], [-0.26, -0.34], [-0.44, -0.24], [-0.52, -0.1], [-0.44, 0.02], [-0.3, -0.02]];
+    const mane = Array.from({ length: 7 }, (_, k) => turn([[0.24, -0.05], [0.44, -0.05], [0.54 - k * 0.012, 0.05], [0.38, 0.05], [0.24, 0.05]], 1.75 + k * 0.17));
+    return [driver(clear(0x0e8a90, 0.95, 0.35)), [[[plate(polar((a) => 1.0 + 0.03 * Math.cos(6 * a), 120), 0.14, 0.04), amber]], 0.42],
+      [[[plate(polar(edge, 360), 0.17, 0.035), navy]], 0.62],
+      [[[plate(ringOf(flame, () => 0.72, 300), 0.06, 0.02), gold], [plate(sym([[[0.88, -0.05], [0.95, -0.03], [0.93, 0.06], [0.86, 0.04]]], 3, 0.6), 0.09, 0.005), red]], 0.83],
+      [[[plate(polar(() => 0.74, 80), 0.08, 0.02), amber]], 0.76],
+      [[[plate([0.55, 1.75, 3.69, 4.89].map((a) => arc(0.7, 0.8, a - 0.26, a + 0.26)), 0.09, 0.02), silver]], 0.85],
+      [[[plate(polar((a) => 0.62 + 0.05 * Math.cos(2 * a - 1), 90), 0.05, 0.02), glass]], 0.87],
+      [[[plate(sym(mane, 2), 0.05, 0.015), silver], [plate(sym([[[0.46, -0.08], [0.62, -0.08], [0.62, 0.08], [0.46, 0.08]]], 2, 1.45), 0.07, 0.015), teal]], 0.95],
+      [[[plate([poly(head), poly(tail)], 0.08, 0.028), pale], [plate(poly([[0.36, 0.31], [0.46, 0.35], [0.44, 0.29]]), 0.12, 0.004), red]], 0.99],
+      [[[disc(0.24, 0.13, 0, 30), silver], [disc(0.2, 0.15, 0, 30), teal], [plate(poly([[-0.05, 0.13], [0.05, 0.13], [0.05, 0.05], [0.13, 0.05], [0.13, -0.05], [0.05, -0.05], [0.05, -0.13], [-0.05, -0.13], [-0.05, -0.05], [-0.13, -0.05], [-0.13, 0.05], [-0.05, 0.05]]), 0.02, 0.006).translate(0, 0.15, 0), glow(0x18e6e0, 1.1)]], 1.0],
+    ];
+  }
 
   if (id === 'kilic') {
     const gold = metal(0xffcb3d, 0.26), red = gloss(0xd80f1a), deep = gloss(0x8e0a14), blue = clear(0x29b6ff, 0.8, 0.25), black = gloss(0x12141a), yellow = gloss(0xffd43a);
@@ -139,10 +186,8 @@ function detailed(id) {
   ];
 }
 
-const DETAILED = new Set(['kilic', 'kanat', 'ayejder']);
-
 // Efektlerde kullanılan ana bıçak silueti
-export const bladeOf = (part) => part.geometry || part.children[0].geometry;
+export const bladeOf = (part) => part.children[0].geometry;
 
 export function giantSword() {
   const s = plate(poly([[-0.1, -0.4], [0.1, -0.4], [0.1, 0.5], [0.85, 0.62], [0.75, 0.9], [0.32, 0.95], [0.4, 5.4], [0, 7], [-0.4, 5.4], [-0.32, 0.95], [-0.75, 0.9], [-0.85, 0.62], [-0.1, 0.5]]), 0.12, 0.05);
@@ -152,43 +197,14 @@ export function giantSword() {
   return g;
 }
 
-export function buildTop(kind) {
-  if (DETAILED.has(TOPS[kind].id)) {
-    if (!cache.has(kind)) cache.set(kind, detailed(TOPS[kind].id));
-    const g = new THREE.Group();
-    for (const [meshes, y] of cache.get(kind)) {
-      const p = new THREE.Group(); p.position.y = y; p.userData.y = y;
-      for (const [geo, mat] of meshes) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; p.add(m); }
-      g.add(p);
-    }
-    return g;
-  }
-  const T = TOPS[kind], id = T.id;
-  if (!cache.has(kind)) {
-    const metal = new THREE.MeshStandardMaterial({ color: 0xc9d2da, metalness: 1, roughness: 0.24 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x20262d, metalness: 0.7, roughness: 0.4 });
-    const main = new THREE.MeshPhysicalMaterial({ color: T.color, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 });
-    const accent = new THREE.MeshPhysicalMaterial({ color: T.color2, metalness: 0.45, roughness: 0.28, clearcoat: 0.8 });
-    const glow = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: T.color2, emissiveIntensity: 1.5 });
-    const f = OUTLINE[id];
-    const v2 = (p) => p.map(([x, y]) => new THREE.Vector2(x, y));
-    const parts = [
-      [new THREE.LatheGeometry(v2([[0, 0], [0.09, 0.01], [0.2, 0.14], [0.22, 0.2], [0.42, 0.26], [0.5, 0.4], [0, 0.42]]), 32), dark, 0],
-      [new THREE.LatheGeometry(v2([[0, 0.38], [0.72, 0.38], [0.92, 0.42], [0.96, 0.5], [0.92, 0.56], [0, 0.56]]), 48), metal, 0],
-      [plate(polar(f), 0.16, 0.05), main, 0.6],
-      [plate(polar((a) => f(a + 0.35) * 0.72, 180), 0.09, 0.035), metal, 0.84],
-      [plate(polar((a) => f(a + 0.7) * 0.55, 180), 0.08, 0.03), accent, 0.97],
-      [new THREE.CylinderGeometry(0.36, 0.42, 0.12, 6).translate(0, 0.06, 0), dark, 1.07],
-      [plate(emblem(id), 0.03, 0.008), glow, 1.19],
-    ];
-    cache.set(kind, parts);
-  }
+// Parçalar ayrı grup: parçalanma anında tek tek savrulurlar. ghost verilirse hologram kopya üretir.
+export function buildTop(kind, ghost = null) {
+  if (!cache.has(kind)) cache.set(kind, detailed(TOPS[kind].id));
   const g = new THREE.Group();
-  for (const [geo, mat, y] of cache.get(kind)) {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.y = y; m.userData.y = y;
-    m.castShadow = true;
-    g.add(m);
+  for (const [meshes, y] of cache.get(kind)) {
+    const p = new THREE.Group(); p.position.y = y; p.userData.y = y;
+    for (const [geo, mat] of meshes) { const m = new THREE.Mesh(geo, ghost || mat); m.castShadow = !ghost; p.add(m); }
+    g.add(p);
   }
   return g;
 }

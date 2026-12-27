@@ -126,7 +126,7 @@ export class Sparks {
 }
 
 // ---------- Çanağın eğimini takip eden zemin efektleri ----------
-export const RING = 0, CRACK = 1, SIGIL = 2, FROST = 3, GLOW = 4, TARGET = 5, SWEEP = 6;
+export const RING = 0, CRACK = 1, SIGIL = 2, FROST = 3, GLOW = 4, SWEEP = 5;
 const groundGeo = new THREE.PlaneGeometry(2, 2, 28, 28).rotateX(-Math.PI / 2);
 export function groundMat(kind) {
   return new THREE.ShaderMaterial({
@@ -143,12 +143,12 @@ export function groundMat(kind) {
       float s=a*2.2+seed;float j=ns(vec2(s*3.,r*7.+seed))*.9;float n=abs(fract(s*1.75+j)-.5);
       v=smoothstep(.09*(1.-r)+.012,0.,n)*smoothstep(1.,.35,r)*(1.-p)*2.6+exp(-r*r*12.)*(1.-p)*(1.-p)*.7;col=mix(c,c2,exp(-r*3.));
     #elif KIND==2
-      // Her topacın mührü farklı: 0 alev, 1 kar tanesi, 2 girdap, 3 şimşek dişlisi, 4 kılıç güneşi, 5 tüy çiçeği, 6 hilal
+      // Her topacın mührü farklı: 0 yılan pulu, 1 pençe, 2 güneş, 3 serap pusulası, 4 kılıç güneşi, 5 tüy çiçeği, 6 hilal
       float g=0.;
-      if(sty==0){float n=fbm(vec2(a*3.,r*5.-t*3.5));g=smoothstep(.16,0.,abs(r-.7-n*.22+.1))*(.5+n)+smoothstep(.45,.8,fbm(vec2(a*2.,r*4.-t*2.)))*smoothstep(1.,.2,r)*.9;col=mix(c2,c,smoothstep(.2,.8,r));}
-      else if(sty==1){float s=mod(a+t*.25,1.0472)-.5236;vec2 q=vec2(cos(s),abs(sin(s)))*r;g=ln(q.y,.022)*step(r,.92);for(int i=1;i<5;i++){float x=float(i)*.2;g+=ln(q.y-(q.x-x)*.9,.02)*step(x,q.x)*step(q.x,x+.17);}g+=ln(r-.95,.02)+ln(max(q.x,q.y)-.3,.02);col=mix(c,c2,g*.4);}
-      else if(sty==2){float w=sin(a*3.+r*11.-t*9.);g=smoothstep(.55,1.,w)*smoothstep(1.,.7,r)*smoothstep(.05,.3,r)*1.1;col=mix(c,c2,smoothstep(.85,1.,w));}
-      else if(sty==3){float z=abs(fract(a*2.5465+t*.6)-.5);g=ln(r-.82-z*.26,.03)+ln(r-.5+z*.22,.03)+step(.93,h21(vec2(floor(a*9.),floor(t*18.))))*step(.2,r)*step(r,.8)*.9;col=mix(c,c2,step(.68,r));}
+      if(sty==0){float w=floor(r*6.5);float X=fract(a*2.2282+w*.5+t*.12)-.5,Y=fract(r*6.5);g=ln(length(vec2(X*1.25,Y))-.72,.09)*step(.22,r)*.9+ln(r-.96,.02);col=mix(c,c2,step(.5,fract(w*.5)));}
+      else if(sty==1){for(int i=0;i<3;i++){float s=mod(a+r*2.4+t*1.6+float(i)*.24-.24,2.0944)-1.0472;g+=smoothstep(.07*(1.-r)+.018,0.,abs(s)*r)*smoothstep(.12,.3,r)*(i==1?1.3:.85);}g+=ln(r-.95,.018);col=mix(c,c2,smoothstep(.6,.2,r));}
+      else if(sty==2){float w=.07*sin(t*4.+r*16.);float s=abs(mod(a+w+t*.4,.5236)-.2618);g=smoothstep(.24*(1.05-r),0.,s)*step(.44,r)*smoothstep(1.,.8,r)+ln(r-.42,.03)+smoothstep(.42,.0,r)*.55;col=mix(c2,c,smoothstep(.2,.9,r));}
+      else if(sty==3){float b=t*.9;vec2 q=mat2(cos(b),-sin(b),sin(b),cos(b))*u,q2=mat2(cos(b),sin(b),-sin(b),cos(b))*u;g=ln(max(abs(q.x),abs(q.y))-.62,.02)+ln(max(abs(q2.x),abs(q2.y))-.42,.018)+ln(r-.93,.015);g+=step(.86,h21(floor(u*11.)+floor(t*7.)))*step(.3,r)*step(r,.9)*.6;col=mix(c,c2,step(.5,h21(floor(u*11.))));}
       else if(sty==4){float b=t*.7;g=ln(r-.93,.02)+ln(r-.86,.012)+ln(r-.4,.015);float s=abs(mod(a+b,.7854)-.3927);g+=smoothstep(.055*(1.-r)+.006,0.,s*r)*step(.4,r)*step(r,.86)*1.3;float s2=abs(mod(a-b*1.6,1.5708)-.7854);g+=step(s2*r,.03)*step(r,.4);col=mix(c,c2,step(.86,r));}
       else if(sty==5){float f=abs(cos(a*4.+t*.8)),f2=abs(cos(a*4.-t*.6+.4));g=ln(r-.35-.58*f,.035)+ln(r-.22-.4*f2,.028)*.8+smoothstep(.35+.58*f,0.,r)*.16;col=mix(c,c2,f*.7);}
       else{float m=smoothstep(.02,0.,length(u)-.62)*smoothstep(-.02,.02,length(u-vec2(cos(t*.5),sin(t*.5))*.24)-.52);g=m*.8+ln(r-.8,.012)+ln(r-.95,.018);for(int i=0;i<8;i++){float b=float(i)*.7854-t*.6;g+=smoothstep(.05,.02,length(u-vec2(cos(b),sin(b))*.875));}col=mix(c,c2,step(.7,r));}
@@ -158,11 +158,9 @@ export function groundMat(kind) {
       v=(smoothstep(.75,1.,1.-s*.55+f*.3-r*.35)*1.1+f*.45)*smoothstep(e,e-.25,r)*(1.-p*p)*1.2;col=mix(c,vec3(1.),f*.6);
     #elif KIND==4
       v=exp(-r*r*5.)*k-.0067*k;
-    #elif KIND==6
+    #else
       // Kılıcın arkasında kalan ışık yelpazesi (t = kılıç açısı)
       float d=mod(a-t,6.28318)/2.5;float s=smoothstep(1.,0.,d)*step(d,1.);v=s*s*(smoothstep(.12,.3,r)*.5+smoothstep(.8,.97,r)*1.5)*step(r,.985)*k*(.7+.5*ns(vec2(r*18.,1.)));col=mix(c,c2,smoothstep(.0,.8,d));
-    #else
-      float b=.5+.5*sin(t*18.);v=(smoothstep(.05,0.,abs(r-.9))+smoothstep(.04,0.,abs(r-p))*1.4+step(.9,cos(a*4.+t*3.))*step(.55,r)*step(r,.9)*.8+.12)*(.6+.6*b)*k;
     #endif
     gl_FragColor=vec4(col*max(v,0.),max(v,0.));}`,
   });
@@ -326,23 +324,6 @@ export class Trail {
     }
     P.needsUpdate = C.needsUpdate = true;
   }
-}
-
-// ---------- Hortum ----------
-export function tornado(c1 = 0x18e07a, c2 = 0xeaffd8) {
-  const g = new THREE.Group();
-  for (let i = 0; i < 3; i++) {
-    const h = 9 - i * 1.2, pts = [];
-    for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push(new THREE.Vector2(0.9 - i * 0.2 + Math.pow(u, 1.5) * (4.6 - i * 1.1), u * h)); }
-    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), new THREE.ShaderMaterial({
-      ...ADD, uniforms: { t: { value: 0 }, k: { value: 0 }, c: { value: new THREE.Color(i === 1 ? c2 : c1) } },
-      vertexShader: 'varying vec2 u;uniform float t;void main(){u=uv;vec3 p=position;p.x+=sin(t*5.+p.y*.7)*.12*p.y;p.z+=cos(t*4.3+p.y*.6)*.12*p.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
-      fragmentShader: `varying vec2 u;uniform float t,k;uniform vec3 c;${NOISE}
-      void main(){float x=u.x*8.;float s=ns(vec2(mod(x+t*${(5 + i * 2).toFixed(1)}+u.y*5.,8.)*2.,u.y*9.-t*2.));float b=smoothstep(.4,.9,s);float v=b*smoothstep(0.,.08,u.y)*pow(clamp(1.-u.y,0.,1.),.55)*1.25*k;gl_FragColor=vec4(c*v,v);}`,
-    }));
-    m.frustumCulled = false; g.add(m);
-  }
-  return g;
 }
 
 // ---------- Ekran darbesi: radyal bulanıklık, renk ayrışması, hız çizgileri ----------
