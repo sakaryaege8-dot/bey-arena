@@ -28,17 +28,17 @@ export class Bot {
       this.side = rnd() < 0.5 ? -1 : 1;
     }
     const r = Math.hypot(t.x, t.z);
-    const px = o.x + o.vx * 0.18, pz = o.z + o.vz * 0.18;
+    const px = o.x + o.vx * 0.14, pz = o.z + o.vz * 0.14;
     let dx = px - t.x, dz = pz - t.z;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
     let mx = dx, mz = dz;
-    if (this.plan === 'circle') { mx = -dz * this.side - t.x * 0.12; mz = dx * this.side - t.z * 0.12; }
+    if (this.plan === 'circle') { mx = -dz * this.side - t.x * 0.09; mz = dx * this.side - t.z * 0.09; }
     if (r > R * 0.66) { mx -= (t.x / r) * 1.3; mz -= (t.z / r) * 1.3; }
     sim.move(this.i, mx, mz);
 
     const outward = (t.x * mx + t.z * mz) / (r || 1);
-    if (this.plan === 'attack' && d < 6 && d > 2.4 && t.dashCd <= 0 && !(r > 5.5 && outward > 0.3) && rnd() < 2.2 * this.skill * dt) sim.dash(this.i);
-    if (t.energy >= 100 && d < 8 && rnd() < 1.5 * this.skill * dt) sim.special(this.i);
+    if (this.plan === 'attack' && d < 11 && d > 3 && t.dashCd <= 0 && !(r > 9.5 && outward > 0.3) && rnd() < 3.2 * this.skill * dt) sim.dash(this.i);
+    if (t.energy >= 100 && d < 10 && rnd() < 1.8 * this.skill * dt) sim.special(this.i);
   }
 }

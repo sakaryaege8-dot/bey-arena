@@ -62,7 +62,7 @@ export const beep = (hi) => (hi ? (tone(880, 0.5, 0.22, 'square'), tone(1320, 0.
 export const click = () => tone(620, 0.06, 0.12, 'triangle', 900);
 
 export function sound(e) {
-  const v = Math.min(1, (e.v || 0) / 18);
+  const v = Math.min(1, (e.v || 0) / 32);
   switch (e.e) {
     case 'hit': {
       const b = 700 + Math.random() * 500;
@@ -74,8 +74,13 @@ export function sound(e) {
     case 'wall': tone(210, 0.12, 0.08 + v * 0.2, 'triangle', 90); break;
     case 'land': tone(120, 0.2, 0.3, 'sine', 50); break;
     case 'launch': hiss(0.35, 0.5, 700, 5000, 2); break;
-    case 'dash': hiss(0.22, 0.3, 900, 3000, 1.5); break;
-    case 'special': tone(180, 0.7, 0.2, 'sawtooth', 900); hiss(0.8, 0.45, 400, 5000, 0.8); tone(70, 0.6, 0.5, 'sine', 40); break;
+    case 'dash': hiss(0.28, 0.42, 700, 4200, 1.2); tone(95, 0.2, 0.3, 'sine', 190); break;
+    case 'cast': tone(70, 1.15, 0.3, 'sawtooth', 620); tone(140, 1.15, 0.16, 'square', 1240); hiss(1.15, 0.28, 250, 6500, 1.4); for (let k = 0; k < 9; k++) tone(500 + k * 130, 0.1, 0.05, 'triangle', 900 + k * 160, 0.1 + k * 0.11); break;
+    case 'special': tone(75, 0.9, 0.75, 'sine', 30); hiss(0.7, 0.7, 5000, 250, 0.5); tone(240, 0.5, 0.2, 'sawtooth', 60); break;
+    case 'boom': tone(95, 1.3, 1, 'sine', 24); hiss(1.3, 1, 1800, 90, 0.4); hiss(0.25, 0.8, 5500, 900, 0.5); tone(58, 0.9, 0.5, 'triangle', 28, 0.05); break;
+    case 'gust': hiss(0.9, 0.9, 500, 4800, 0.6); tone(110, 0.8, 0.6, 'sine', 40); break;
+    case 'strike': hiss(0.16, 0.8, 7500, 1500, 0.6); tone(1500, 0.14, 0.18, 'sawtooth', 160); tone(80, 0.25, 0.45, 'sine', 40); break;
+    case 'frozen': for (let k = 0; k < 7; k++) tone(1500 + Math.random() * 2600, 0.35, 0.07, 'sine', 1200, k * 0.035); hiss(0.4, 0.3, 7000, 3500, 2); break;
     case 'burst': hiss(0.7, 0.9, 4000, 300, 0.5); tone(160, 0.6, 0.7, 'sine', 32); for (let k = 0; k < 6; k++) tone(900 + Math.random() * 2200, 0.2, 0.09, 'triangle', 400, 0.08 + k * 0.07); break;
     case 'out': hiss(0.5, 0.45, 2500, 300); tone(420, 0.6, 0.2, 'sawtooth', 70); break;
     case 'stop': tone(300, 0.5, 0.2, 'triangle', 70); break;

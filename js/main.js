@@ -44,6 +44,16 @@ function big(text, small = '', dur = 1.2, color = '') {
   clearTimeout(bigT); bigT = setTimeout(() => el.classList.remove('show'), dur * 1000);
 }
 
+// Ultimate adı ekranı kapatmadan yandan kayarak geçer
+let cutT;
+function cutin(i, T) {
+  const el = $('cut');
+  el.className = i ? 'right' : ''; el.style.setProperty('--c', hex(T.color)); el.style.setProperty('--c2', hex(T.color2));
+  el.firstElementChild.textContent = T.special; el.lastElementChild.textContent = names[i];
+  void el.offsetWidth; el.classList.add('show');
+  clearTimeout(cutT); cutT = setTimeout(() => el.classList.remove('show'), 1500);
+}
+
 function demo() {
   const r = () => Math.floor(Math.random() * 4);
   sim = new Sim([r(), r()]); bots = [new Bot(0), new Bot(1)];
@@ -89,7 +99,10 @@ function drawSelect() {
       Object.entries(T.bars).map(([k, v]) => `<div>${k}<i style="--v:${v * 20}%"></i></div>`).join('')}</div>`;
     el.querySelector('small').textContent = names[i] + (mode === 'host' || mode === 'guest' ? (ready[i] ? ' (hazır)' : ' (seçiyor)') : '');
     el.querySelector('span').textContent = T.name;
-    el.querySelector('p').textContent = `${T.type} tipi. ${T.special}: ${T.desc}`;
+    const p = el.querySelector('p');
+    for (const [h, d] of [[T.skill.name, `${T.type} tipi, normal saldırı`], [T.special, T.desc]]) {
+      const b = document.createElement('b'); b.textContent = h; p.append(b, ` ${d}`, document.createElement('br'));
+    }
     const tabs = el.querySelector('.tabs');
     if (!canEdit(i)) { tabs.remove(); continue; }
     TOPS.forEach((t, k) => {
@@ -156,12 +169,13 @@ const hud = [];
 function buildHud() {
   for (let i = 0; i < 2; i++) {
     const el = $('f' + i);
-    el.innerHTML = '<div class="pname"></div><div class="bar"><i></i><span>Dönüş</span></div><div class="bar lock"><i></i><span>Zırh</span></div><div class="bar en"><i></i><span class="leg"></span></div>';
+    el.innerHTML = '<div class="pname"></div><div class="bar"><i></i><span>Dönüş</span></div><div class="bar lock"><i></i><span>Zırh</span></div><div class="bar en"><i></i><span class="leg"></span></div><div class="bar sk"><i></i><span></span></div>';
+    el.querySelector('.sk span').textContent = TOPS[picks[i]].skill.name;
     el.querySelector('.pname').textContent = names[i];
     hud[i] = { el, bars: el.querySelectorAll('.bar i'), leg: el.querySelector('.leg'), text: '' };
   }
   const k = [['WASD', 'Boşluk', 'E'], ['Oklar', 'K', 'L']];
-  const line = (n, [m, d, s]) => `${n}${m} yön, ${d} atıl, ${s} özel güç`;
+  const line = (n, [m, d, s]) => `${n}${m} yön, ${d} saldırı, ${s} ultimate`;
   $('tips').innerHTML = '';
   const rows = mode === 'local' ? k.map((x) => line('', x)) : [line('', k[0]), 'Esc: duraklat'];
   for (const r of rows) { const s = document.createElement('span'); s.textContent = r; $('tips').append(s); }
@@ -174,10 +188,12 @@ function drawHud() {
     const h = hud[i];
     if (!h) return;
     const spin = t.state === 'wait' ? 1 : t.spin / 100;
-    [spin, t.lock / 100, t.energy / 100].forEach((v, k) => { h.bars[k].style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; });
+    const cd = 1 - t.dashCd / TOPS[t.kind].skill.cd;
+    h.el.classList.toggle('hot', cd >= 1);
+    [spin, t.lock / 100, t.energy / 100, cd].forEach((v, k) => { h.bars[k].style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; });
     const full = t.energy >= 100;
     h.el.classList.toggle('full', full);
-    const text = full ? `${TOPS[t.kind].special} hazır!` : 'Özel güç';
+    const text = full ? `${TOPS[t.kind].special} hazır!` : 'Ultimate';
     if (text !== h.text) h.leg.textContent = h.text = text;
   });
   $('s0').textContent = view.score[0]; $('s1').textContent = view.score[1];
@@ -215,7 +231,7 @@ function onEvent(e) {
   snd.sound(e);
   const col = e.i >= 0 ? (e.i ? '#19d3c5' : '#ff4a2b') : '';
   if (e.e === 'go') { snd.beep(true); big('FIRLAT!', '', 0.9, '#ffd21f'); }
-  if (e.e === 'special') big(TOPS[e.v].special, '', 0.85, hex(TOPS[e.v].color));
+  if (e.e === 'cast') cutin(e.i, TOPS[e.v]);
   if (e.e === 'perfect') toast(`${names[e.i]}: kusursuz atış!`);
   if (e.e === 'draw') big('BERABERE', 'Raund tekrar', 2.4);
   if (e.e === 'point') {
