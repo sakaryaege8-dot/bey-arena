@@ -11,7 +11,9 @@ export const CAST = 1.15;          // ultimate hazırlık süresi
 export const VMAX = 48;
 export const CLASH_T = 2.4;        // düello süresi
 export const CLASH_LEAD = 10;      // bu farka ulaşan erken kazanır
-const CLASH_WIN = 0.55;            // iki saldırı en fazla bu kadar arayla başlamış olmalı
+const CLASH_SYNC = 0.12;           // iki saldırı en fazla bu kadar arayla başlamış olmalı (sn)
+const CLASH_HEAD = 14;             // ikisi de rakibine en az bu hızla gelmeli: kafa kafaya
+const CLASH_CD = 12;               // iki düello arasındaki en kısa süre
 const HS = 0.6;                     // çarpışma hızını hasara çeviren ölçek
 export const GAPS = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]; // çıkış ağızları
 export const GAP_HALF = 0.125;
@@ -404,7 +406,8 @@ export class Sim {
     const closing = va + vb;
     if (closing <= 0) return;
 
-    if (this.phase === 'battle' && this.clashCd <= 0 && [a, b].every((t) => t.dashAge < CLASH_WIN && t.special <= 0 && t.cast <= 0)) {
+    if (this.phase === 'battle' && this.clashCd <= 0 && Math.abs(a.dashAge - b.dashAge) <= CLASH_SYNC && va > CLASH_HEAD && vb > CLASH_HEAD
+      && [a, b].every((t) => t.dashT > 0 && t.special <= 0 && t.cast <= 0)) {
       this.startClash(nx, nz, closing);
       return;
     }
@@ -481,7 +484,7 @@ export class Sim {
 
   endClash(lead, x, z) {
     const { nx, nz } = this.clash, w = lead > 0 ? 0 : lead < 0 ? 1 : -1;
-    this.clash = null; this.clashCd = 3;
+    this.clash = null; this.clashCd = CLASH_CD;
     this.tops.forEach((t, i) => {
       const s = i ? 1 : -1;
       t.dashCd = 0.6; t.dashAge = 9; t.wantDash = t.wantSpecial = 0;
