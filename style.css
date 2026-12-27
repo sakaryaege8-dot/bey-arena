@@ -44,7 +44,7 @@ h1{font-size:clamp(84px,17vw,250px);line-height:.78;color:var(--yel);letter-spac
 .pick.right{text-align:right}
 .pname{font-size:36px;line-height:1.05}
 .pname small{font:600 19px Bey;color:var(--who);margin-inline:0 10px}
-.pick p{color:var(--paper);min-height:2.7em}
+.pick p{color:var(--paper);min-height:2.7em}.pick p b{color:var(--yel)}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .tabs button{padding:9px 4px;font-size:18px;border-bottom:5px solid var(--c)}
 .tabs button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
@@ -66,6 +66,16 @@ h1{font-size:clamp(84px,17vw,250px);line-height:.78;color:var(--yel);letter-spac
 .fighter.full .bar.en i{animation:blink .35s infinite alternate}
 @keyframes blink{to{background:#fff}}
 .bar span{position:absolute;inset:0 8px;font-size:15px;line-height:20px;color:#fff;text-shadow:0 1px 2px #000}
+.bar.sk{height:16px;opacity:.75}.bar.sk i{background:#4d6470}.bar.sk span{line-height:16px;font-size:13px}.fighter.hot .bar.sk{opacity:1}.fighter.hot .bar.sk i{background:var(--who)}
+#cut{position:absolute;left:0;bottom:15vh;padding:10px 70px 12px 28px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 70%,transparent) 65%,transparent);opacity:0;border-block:3px solid var(--c2);text-shadow:0 3px 0 #0008}
+#cut b{display:block;font-size:clamp(38px,6.5vw,96px);line-height:.95;font-weight:800;font-style:italic;color:#fff}
+#cut span{font-size:22px}
+#cut.right{left:auto;right:0;text-align:right;padding:10px 28px 12px 70px;background:linear-gradient(270deg,var(--c),color-mix(in srgb,var(--c) 70%,transparent) 65%,transparent)}
+#cut.show{animation:cut 1.5s cubic-bezier(.16,1,.3,1) both}
+#cut.right.show{animation-name:cutr}
+@keyframes cut{0%{opacity:0;transform:translateX(-70%) skewX(-14deg)}22%{opacity:1;transform:none}78%{opacity:1;transform:translateX(2%)}100%{opacity:0;transform:translateX(16%)}}
+@keyframes cutr{0%{opacity:0;transform:translateX(70%) skewX(14deg)}22%{opacity:1;transform:none}78%{opacity:1;transform:translateX(-2%)}100%{opacity:0;transform:translateX(-16%)}}
+.touch #cut{bottom:auto;top:24vh}
 .fighter.full .leg{color:var(--ink);text-shadow:none}
 .score{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:16px;background:#0c1216c9;padding:6px 20px}
 .score b{font-size:54px;line-height:1}#s0{color:var(--p0)}#s1{color:var(--p1)}
@@ -80,7 +90,7 @@ h1{font-size:clamp(84px,17vw,250px);line-height:.78;color:var(--yel);letter-spac
 #needle{position:absolute;top:-12px;bottom:-12px;width:8px;margin-left:-4px;background:#fff;box-shadow:0 0 0 3px var(--ink)}
 #launch-tip{margin-top:18px;font-size:24px;text-shadow:0 2px 4px #000}
 #tips{position:absolute;bottom:18px;left:28px;right:28px;display:flex;justify-content:space-between;font-size:17px;color:var(--dim);text-shadow:0 1px 3px #000}
-[data-screen=end] #big,[data-screen=end] #launch{display:none}
+[data-screen=end] #cut,[data-screen=end] #big,[data-screen=end] #launch{display:none}
 #end{justify-content:flex-end;padding-bottom:9vh;background:linear-gradient(transparent 35%,#0c1216e6 75%)}
 #end h2{font-size:clamp(54px,9vw,120px)}
 
