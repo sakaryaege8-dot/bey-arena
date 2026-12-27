@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { R, GAPS, GAP_HALF, bowlY } from './sim.js';
+import { NOISE } from './fx.js';
+import { ARENAS } from './arenas.js';
+import { buildEnv } from './env.js';
 
 const TAU = Math.PI * 2;
 const V = (x, y) => new THREE.Vector2(x, y);
@@ -21,6 +24,21 @@ export function buildArena(scene) {
   const line = new THREE.MeshStandardMaterial({ color: 0xffd21f, emissive: 0xffd21f, emissiveIntensity: 0, roughness: 0.5, ...DS });
   const pale = new THREE.MeshStandardMaterial({ color: 0x4fa3ad, emissive: 0x4fa3ad, emissiveIntensity: 0, roughness: 0.5, ...DS });
   const hot = new THREE.MeshStandardMaterial({ color: 0x220800, emissive: 0xff5a1f, emissiveIntensity: 1.6, ...DS });
+
+  // Çanağın yüzey deseni temaya göre değişir (lav damarı, buz çatlağı, neon ızgara, taş, panel)
+  const U = { pk: { value: 0 }, pc: { value: new THREE.Color() }, pt: { value: 0 } };
+  plastic.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform int pk;uniform vec3 pc;uniform float pt;${NOISE}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if(pk>0){vec2 q=vP.xz;float r=length(q),a=atan(q.y,q.x);
+        if(pk==1){vec2 w=q*.3+fbm(q*.35)*1.3;float m=abs(fbm(w*1.7)-.5);float n=fbm(q*.9);diffuseColor.rgb*=.65+.7*n;totalEmissiveRadiance+=pc*smoothstep(.028,0.,m)*(.75+.35*sin(pt*1.6+n*14.))*smoothstep(2.,9.,r)*.8;}
+        else if(pk==2){float n=fbm(q*.45),m=abs(fbm(q*.55+8.)-.5);diffuseColor.rgb*=.7+.8*n;totalEmissiveRadiance+=pc*(smoothstep(.016,0.,m)*.2+smoothstep(.6,.85,n)*.07);}
+        else if(pk==3){float g=min(abs(fract(r*.5)-.5),abs(fract(a*5.7296)-.5)*max(r,.1)*.35);float p=smoothstep(1.4,0.,abs(r-mod(pt*6.,20.)));totalEmissiveRadiance+=pc*smoothstep(.035,.0,g)*(.28+p*1.1)*smoothstep(.8,2.,r);}
+        else if(pk==4){float k=floor(r/1.9),c=max(1.,floor(k*6.2832+.5));float u=fract(a/6.28318*c+k*.37),v=fract(r/1.9);float e=max(abs(u-.5),abs(v-.5));diffuseColor.rgb*=(.72+.5*h21(vec2(floor(a/6.28318*c+k*.37),k))+.3*(fbm(q*2.)-.5))*(1.-.5*smoothstep(.45,.495,e));}
+        else {float k=floor(r/2.6);vec2 u=vec2(fract(a/6.28318*(6.+k*6.)),fract(r/2.6));float e=max(abs(u.x-.5),abs(u.y-.5));diffuseColor.rgb*=(.85+.3*h21(vec2(floor(a/6.28318*(6.+k*6.)),k)))*(1.-.45*smoothstep(.475,.497,e));totalEmissiveRadiance+=pc*step(.93,h21(vec2(floor(a/6.28318*(6.+k*6.)),k+9.)))*smoothstep(.12,.05,length(u-.5))*(.6+.6*sin(pt*3.+k));}}`);
+  };
 
   const prof = [];
   for (let i = 0; i <= 60; i++) { const r = (R + 0.1) * i / 60; prof.push(V(r, bowlY(r))); }
@@ -60,43 +78,30 @@ export function buildArena(scene) {
     g.add(wall, trim);
   }
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x141b22, roughness: 0.55, metalness: 0.4 }));
-  floor.position.y = -1.6; floor.receiveShadow = true;
-  g.add(floor);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(19, 19.6, 96).rotateX(-Math.PI / 2), line);
-  ring.position.y = -1.58; g.add(ring);
-
-  // Tribün: basit seyirciler
-  const N = 800, crowd = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.42, 0.7, 3, 8), new THREE.MeshStandardMaterial({ roughness: 0.9 }), N);
-  const seats = [], c = new THREE.Color(), pal = [0x2b3b46, 0x35505c, 0x453a4a, 0x59402f, 0x6b2d22, 0x1f5c5a, 0x8a7325];
-  for (let i = 0; i < N; i++) {
-    const row = i % 5, a = (Math.floor(i / 5) / (N / 5)) * TAU + row * 0.02 + Math.random() * 0.02, r = 26 + row * 2.1;
-    seats.push([Math.cos(a) * r, -0.3 + row * 1.35, Math.sin(a) * r, Math.random() * TAU]);
-    crowd.setColorAt(i, c.setHex(pal[Math.floor(Math.random() * pal.length)]));
-  }
-  for (let k = 0; k < 5; k++) {
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(25 + k * 2.1, 25 + k * 2.1, 1.35, 72, 1, true), new THREE.MeshStandardMaterial({ color: 0x10171d, roughness: 0.8, side: THREE.BackSide }));
-    step.position.y = -1.6 + k * 1.35 + 0.3;
-    const top = new THREE.Mesh(new THREE.RingGeometry(25 + k * 2.1, 27.1 + k * 2.1, 72).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x18222a, roughness: 0.8 }));
-    top.position.y = step.position.y + 0.67;
-    g.add(step, top);
-  }
-  g.add(crowd);
   scene.add(g);
 
-  const M = new THREE.Matrix4(), glow = new THREE.Color();
+  const glow = new THREE.Color(), base = new THREE.Color(), envs = new Map();
+  let env = null, T = null;
   return {
     group: g,
-    update(time, hype, energy = 0, hex = 0xffd21f) {
-      for (let i = 0; i < N; i++) {
-        const [x, y, z, p] = seats[i];
-        M.makeTranslation(x, y + Math.abs(Math.sin(time * (2 + hype * 5) + p)) * (0.08 + hype * 0.7), z);
-        crowd.setMatrixAt(i, M);
-      }
-      crowd.instanceMatrix.needsUpdate = true;
+    set(k) {
+      if (T === ARENAS[k]) return T;
+      T = ARENAS[k];
+      if (!envs.has(k)) { const e = buildEnv(T); scene.add(e.group); envs.set(k, e); }
+      for (const e of envs.values()) e.group.visible = false;
+      env = envs.get(k); env.group.visible = true;
+      plastic.color.setHex(T.bowl); plastic.roughness = T.rough; plastic.clearcoat = T.coat; wallMat.color.setHex(T.wall); wallMat.clearcoat = T.coat; wallMat.roughness = Math.max(0.2, T.rough);
+      line.color.setHex(T.line); pale.color.setHex(T.pale); hot.emissive.setHex(T.hot);
+      U.pk.value = T.pat; U.pc.value.setHex(T.patC);
+      return T;
+    },
+    update(time, hype, energy = 0, hex = 0xffd21f, px = 700) {
+      env.update(time, hype, px); U.pt.value = time;
       // Ultimate sırasında arena çizgileri topacın rengiyle yanar
-      glow.setHex(hex); line.emissive.copy(glow); pale.emissive.copy(glow);
-      line.emissiveIntensity = energy * 0.8; pale.emissiveIntensity = energy * (0.6 + 0.3 * Math.sin(time * 22));
+      glow.setHex(hex); const lit = T.lit || 0;
+      line.emissive.setHex(T.line).multiplyScalar(lit * (1 - energy)).add(base.copy(glow).multiplyScalar(energy * 0.8));
+      pale.emissive.setHex(T.pale).multiplyScalar(lit * 0.8 * (1 - energy)).add(base.copy(glow).multiplyScalar(energy * (0.6 + 0.3 * Math.sin(time * 22))));
+      line.emissiveIntensity = pale.emissiveIntensity = 1;
       hot.emissiveIntensity = 1.3 + Math.sin(time * 4) * 0.5;
     },
   };

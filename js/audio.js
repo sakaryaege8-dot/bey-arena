@@ -47,6 +47,23 @@ function hiss(dur, vol, f0, f1, q = 1, delay = 0) {
   s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
 }
 
+// Ortam sesi: süzülmüş gürültü + yavaş dalga  [frekans, keskinlik, seviye, dalga hızı, uğultu frekansı]
+const AMB = { salon: [700, 0.5, 0.03, 0.35, 0], volkan: [130, 0.7, 0.2, 0.23, 41], buzul: [900, 3, 0.05, 0.13, 0], neon: [4200, 0.4, 0.028, 0.5, 60], tapinak: [2300, 1.2, 0.022, 0.2, 0], uzay: [240, 2, 0.05, 0.09, 55] };
+let amb = null, ambId = '';
+export function ambient(id) {
+  if (!ctx || id === ambId) return;
+  ambId = id;
+  if (!amb) {
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), o = ctx.createOscillator(), og = ctx.createGain();
+    n.buffer = noise; n.loop = true; f.type = 'bandpass'; g.gain.value = lg.gain.value = og.gain.value = 0; o.type = 'triangle';
+    n.connect(f).connect(g).connect(master); l.connect(lg).connect(g.gain); o.connect(og).connect(master); n.start(); l.start(); o.start();
+    amb = { f, g, l, lg, o, og };
+  }
+  const a = AMB[id] || [500, 1, 0, 0.2, 0], t = ctx.currentTime;
+  amb.f.frequency.setTargetAtTime(a[0], t, 0.3); amb.f.Q.setTargetAtTime(a[1], t, 0.3); amb.g.gain.setTargetAtTime(a[2], t, 0.5); amb.lg.gain.setTargetAtTime(a[2] * 0.45, t, 0.5);
+  amb.l.frequency.setTargetAtTime(a[3], t, 0.2); amb.o.frequency.setTargetAtTime(a[4] || 50, t, 0.2); amb.og.gain.setTargetAtTime(a[4] ? 0.035 : 0, t, 0.5);
+}
+
 export function hum(view) {
   if (!ctx) return;
   hums.forEach(({ o, f, g }, i) => {

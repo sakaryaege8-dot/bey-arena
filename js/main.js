@@ -1,5 +1,6 @@
 import { Sim, STEP, COUNTDOWN, LAUNCH_TIME, gauge, pack, unpack, lerpView } from './sim.js';
 import { TOPS } from './tops.js';
+import { ARENAS, arenaOk } from './arenas.js';
 import { Bot } from './bot.js';
 import { Stage } from './scene.js';
 import { Net, cleanCode } from './net.js';
@@ -13,6 +14,8 @@ const DELAY = 80; // misafirde ağ dalgalanmasını yutan gecikme (ms)
 let mode = 'menu';            // menu | bot | local | host | guest
 let me = 0;
 let sim = null, bots = [], view = null, net = null, paused = false;
+let arena = +localStorage.getItem('bey-arena') || 0;
+if (!arenaOk(arena)) arena = 0;
 let picks = [0, 3], ready = [false, false], names = ['Oyuncu 1', 'Oyuncu 2'];
 let snaps = [], offset = null, sendAt = 0, outbox = [], lastMove = '', inviteUrl = '';
 let launched = [false, false], lastBeep = -1, lastPhase = '';
@@ -57,7 +60,7 @@ function cutin(i, T) {
 function demo() {
   const r = () => Math.floor(Math.random() * 4);
   sim = new Sim([r(), r()]); bots = [new Bot(0), new Bot(1)];
-  view = sim.view();
+  view = sim.view(); stage.setArena(Math.floor(Math.random() * ARENAS.length));
 }
 
 function home(msg) {
@@ -91,7 +94,26 @@ function toSelect() {
 
 const canEdit = (i) => mode === 'local' || mode === 'bot' || i === me;
 
+// Arenayı online modda ev sahibi seçer
+function setArena(k) {
+  arena = k;
+  if (mode !== 'guest') localStorage.setItem('bey-arena', k);
+  if (mode === 'host') sendLobby();
+  drawSelect();
+}
+
+function drawArenas() {
+  const el = $('arenas'), mine = mode !== 'guest';
+  stage.setArena(arena);
+  if (el.children.length !== ARENAS.length) ARENAS.forEach((A, k) => {
+    const b = document.createElement('button');
+    b.textContent = A.name; b.style.setProperty('--c', hex(A.c)); b.onclick = () => { snd.click(); setArena(k); }; el.append(b);
+  });
+  [...el.children].forEach((b, k) => { b.setAttribute('aria-pressed', k === arena); b.disabled = !mine; b.hidden = !mine && k !== arena; });
+}
+
 function drawSelect() {
+  drawArenas();
   for (let i = 0; i < 2; i++) {
     const T = TOPS[picks[i]], el = $('pick' + i);
     el.style.setProperty('--who', i ? 'var(--p1)' : 'var(--p0)');
@@ -126,7 +148,7 @@ function setPick(i, k) {
   drawSelect();
 }
 
-const sendLobby = () => net && net.send({ t: 'lobby', picks, ready });
+const sendLobby = () => net && net.send({ t: 'lobby', picks, ready, arena });
 
 function onReady() {
   snd.unlock(); snd.click();
@@ -143,10 +165,10 @@ function begin() {
     bots = mode === 'bot' ? [new Bot(1)] : [];
     view = sim.view(); outbox = [];
   }
-  if (mode === 'host') net.send({ t: 'start', picks });
+  if (mode === 'host') net.send({ t: 'start', picks, arena });
   snaps = []; offset = null; lastPhase = ''; lastBeep = -1; lastMove = '';
   input.setup(mode === 'local', me);
-  buildHud(); screen('game');
+  stage.setArena(arena); buildHud(); screen('game');
 }
 
 // ---------- Oyuncu hamleleri ----------
@@ -292,8 +314,8 @@ function guestData(d) {
   switch (d.t) {
     case 'hi': names[0] = safeName(d.name); drawSelect(); break;
     case 'full': net.stop(); net = null; home('Bu oda dolu.'); break;
-    case 'lobby': picks[0] = d.picks[0]; ready[0] = d.ready[0]; if (document.body.dataset.screen === 'select') drawSelect(); break;
-    case 'start': picks = d.picks; begin(); break;
+    case 'lobby': if (arenaOk(d.arena)) arena = d.arena; picks[0] = d.picks[0]; ready[0] = d.ready[0]; if (document.body.dataset.screen === 'select') drawSelect(); break;
+    case 'start': picks = d.picks; if (arenaOk(d.arena)) arena = d.arena; begin(); break;
     case 'back': toSelect(); break;
     case 's': {
       const now = performance.now(), o = now - d.ts;
@@ -359,6 +381,7 @@ function frame(now) {
   const scr = document.body.dataset.screen;
   if (view && (scr === 'game' || scr === 'end')) drawHud();
   snd.hum(mode !== 'menu' && !paused ? view : null);
+  snd.ambient(mode !== 'menu' && !paused ? stage.theme.id : '');
   if (view || scr === 'select') stage.render(view, paused ? 0.0001 : dt, picks);
 }
 

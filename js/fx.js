@@ -8,7 +8,7 @@ export const floorY = (x, z) => { const r = Math.hypot(x, z); return r < R + 0.3
 // Kare hızından bağımsız üretim: saniyede "rate" tane
 export const count = (rate, dt) => Math.floor(rate * dt + Math.random());
 
-const NOISE = `
+export const NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}`;

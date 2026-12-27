@@ -313,10 +313,10 @@ export class Stage {
     key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.04;
     key.shadow.camera.near = 14; key.shadow.camera.far = 62;
     const rim = this.rim = new THREE.SpotLight(0x4fc8ff, 900, 90, 0.75, 0.8, 1.8); rim.position.set(18, 20, -23);
-    const warm = new THREE.SpotLight(0xff7a3c, 110, 90, 0.75, 0.9, 1.8); warm.position.set(-24, 14, -14);
+    const warm = this.warm = new THREE.SpotLight(0xff7a3c, 110, 90, 0.75, 0.9, 1.8); warm.position.set(-24, 14, -14);
     s.add(key, key.target, rim, rim.target, warm, warm.target);
 
-    this.arena = buildArena(s);
+    this.arena = buildArena(s); this.setArena(0);
     this.parts = new Particles(s); this.sparks = new Sparks(s); this.shapes = new Shapes(s); this.bolts = new Bolts(s);
     this.m4 = new THREE.Matrix4(); this.q4 = new THREE.Quaternion(); this.e4 = new THREE.Euler(); this.v3 = new THREE.Vector3(); this.v4 = new THREE.Vector3();
     this.vy = [0, 0]; this.py = [0, 0]; this.stunCol = [0xffe96a, 0xffe96a]; this.time = 0;
@@ -339,6 +339,12 @@ export class Stage {
     this.tops.forEach((t, i) => t.setKind(i));
     r.compileAsync(s, this.camera).catch(() => {});
     this.resize(); addEventListener('resize', () => this.resize());
+  }
+
+  setArena(k) {
+    const T = this.theme = this.arena.set(k), s = this.scene;
+    s.background.setHex(T.bg); s.fog.color.setHex(T.bg); s.environmentIntensity = T.env;
+    this.key.color.setHex(T.key[0]); this.rim.color.setHex(T.rim[0]); this.warm.color.setHex(T.fill[0]); this.warm.intensity = T.fill[1];
   }
 
   resize() {
@@ -519,8 +525,8 @@ export class Stage {
     let en = 0;
     if (this.mode === 'battle') for (const t of view.tops) if (t.state === 'play' && (t.cast > 0 || t.special > 0)) { en = 1; this.eHex = TOPS[t.kind].color; }
     this.energy = damp(this.energy, en, 5, dt);
-    this.key.intensity = 1750 * (1 - this.energy * 0.62); this.rim.intensity = 900 * (1 - this.energy * 0.35);
-    this.arena.update(time, this.hype, this.energy, this.eHex);
+    this.key.intensity = this.theme.key[1] * (1 - this.energy * 0.62); this.rim.intensity = this.theme.rim[1] * (1 - this.energy * 0.35);
+    this.arena.update(time, this.hype, this.energy, this.eHex, this.parts.mat.uniforms.h.value);
 
     const X = this.fx, U = this.impact.uniforms;
     X.dark = damp(X.dark, caster >= 0 ? 1 : 0, 6, dt);
