@@ -16,6 +16,7 @@ let me = 0;
 let sim = null, bots = [], view = null, net = null, paused = false;
 let arena = +localStorage.getItem('bey-arena') || 0;
 if (!arenaOk(arena)) arena = 0;
+let closed = localStorage.getItem('bey-closed') === '1';
 let picks = [0, 3], ready = [false, false], names = ['Oyuncu 1', 'Oyuncu 2'];
 let snaps = [], offset = null, sendAt = 0, outbox = [], lastMove = '', inviteUrl = '';
 let launched = [false, false], lastBeep = -1, lastPhase = '';
@@ -59,7 +60,7 @@ function cutin(i, T) {
 
 function demo() {
   const r = () => Math.floor(Math.random() * TOPS.length);
-  sim = new Sim([r(), r()]); bots = [new Bot(0), new Bot(1)];
+  sim = new Sim([r(), r()]); stage.arena.setClosed(false); bots = [new Bot(0), new Bot(1)];
   view = sim.view(); stage.setArena(Math.floor(Math.random() * ARENAS.length));
 }
 
@@ -102,7 +103,20 @@ function setArena(k) {
   drawSelect();
 }
 
+function setClosed(c) {
+  closed = c;
+  if (mode !== 'guest') localStorage.setItem('bey-closed', c ? '1' : '0');
+  if (mode === 'host') sendLobby();
+  drawSelect();
+}
+
 function drawArenas() {
+  stage.arena.setClosed(closed);
+  $('walls').querySelectorAll('button').forEach((b) => {
+    const c = b.dataset.closed === '1';
+    b.setAttribute('aria-pressed', c === closed); b.disabled = mode === 'guest'; b.hidden = mode === 'guest' && c !== closed;
+    b.onclick = () => { snd.click(); setClosed(c); };
+  });
   const el = $('arenas'), mine = mode !== 'guest';
   stage.setArena(arena);
   if (el.children.length !== ARENAS.length) ARENAS.forEach((A, k) => {
@@ -148,7 +162,7 @@ function setPick(i, k) {
   drawSelect();
 }
 
-const sendLobby = () => net && net.send({ t: 'lobby', picks, ready, arena });
+const sendLobby = () => net && net.send({ t: 'lobby', picks, ready, arena, closed });
 
 function onReady() {
   snd.unlock(); snd.click();
@@ -161,14 +175,14 @@ function onReady() {
 
 function begin() {
   if (mode !== 'guest') {
-    sim = new Sim([...picks]);
+    sim = new Sim([...picks], Math.random, closed);
     bots = mode === 'bot' ? [new Bot(1)] : [];
     view = sim.view(); outbox = [];
   }
-  if (mode === 'host') net.send({ t: 'start', picks, arena });
+  if (mode === 'host') net.send({ t: 'start', picks, arena, closed });
   snaps = []; offset = null; lastPhase = ''; lastBeep = -1; lastMove = '';
   input.setup(mode === 'local', me);
-  stage.setArena(arena); buildHud(); screen('game');
+  stage.setArena(arena); stage.arena.setClosed(closed); buildHud(); screen('game');
 }
 
 // ---------- Oyuncu hamleleri ----------
@@ -324,8 +338,8 @@ function guestData(d) {
   switch (d.t) {
     case 'hi': names[0] = safeName(d.name); drawSelect(); break;
     case 'full': net.stop(); net = null; home('Bu oda dolu.'); break;
-    case 'lobby': if (arenaOk(d.arena)) arena = d.arena; picks[0] = d.picks[0]; ready[0] = d.ready[0]; if (document.body.dataset.screen === 'select') drawSelect(); break;
-    case 'start': picks = d.picks; if (arenaOk(d.arena)) arena = d.arena; begin(); break;
+    case 'lobby': closed = d.closed === true; if (arenaOk(d.arena)) arena = d.arena; picks[0] = d.picks[0]; ready[0] = d.ready[0]; if (document.body.dataset.screen === 'select') drawSelect(); break;
+    case 'start': picks = d.picks; closed = d.closed === true; if (arenaOk(d.arena)) arena = d.arena; begin(); break;
     case 'back': toSelect(); break;
     case 's': {
       const now = performance.now(), o = now - d.ts;

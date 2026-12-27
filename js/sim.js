@@ -1,7 +1,7 @@
 // Oyunun tüm kuralları ve fiziği. DOM veya three.js bilmez; Node içinde de çalışır.
 import { TOPS } from './tops.js';
 
-export const R = 15;            // arena yarıçapı
+export const R = 19;            // arena yarıçapı
 export const TR = 1.15;         // topaç yarıçapı
 export const STEP = 1 / 120;
 export const WIN = 3;           // maçı kazandıran puan
@@ -14,9 +14,11 @@ export const CLASH_LEAD = 10;      // bu farka ulaşan erken kazanır
 const CLASH_WIN = 0.55;            // iki saldırı en fazla bu kadar arayla başlamış olmalı
 const HS = 0.6;                     // çarpışma hızını hasara çeviren ölçek
 export const GAPS = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]; // çıkış ağızları
-export const GAP_HALF = 0.2;
+export const GAP_HALF = 0.125;
 
-export const bowlY = (r) => 0.0145 * r * r;
+export const BOWL = 0.0105;         // çanağın derinliği
+export const bowlY = (r) => BOWL * r * r;
+const OUT_V = 27;                  // çıkıştan düşmek için gereken dışa doğru hız
 const DS = 0.33, DL = 0.56;          // darbenin dönüşe ve zırha etkisi
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -39,7 +41,8 @@ const newTop = (kind) => ({
 });
 
 export class Sim {
-  constructor(kinds, rng = Math.random) {
+  constructor(kinds, rng = Math.random, closed = false) {
+    this.closed = closed;            // kapalı arena: çıkış ağızları duvar
     this.rng = rng;
     this.kinds = kinds;
     this.score = [0, 0];
@@ -57,7 +60,7 @@ export class Sim {
     this.round++;
     const energy = this.tops ? this.tops.map((t) => t.energy * 0.5) : [0, 0];
     this.tops = this.kinds.map(newTop);
-    this.tops.forEach((t, i) => { t.x = i ? 9 : -9; t.energy = energy[i]; });
+    this.tops.forEach((t, i) => { t.x = i ? 11 : -11; t.energy = energy[i]; });
     this.freeze = 0; this.freezeCd = 0; this.clash = null; this.clashCd = 0;
     this.roundWinner = -1;
     this.setPhase('ready');
@@ -155,7 +158,7 @@ export class Sim {
     const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     const meteor = t.special > 0 && S.id === 'ejder';
     // Çanak eğimi: her zaman merkeze çeker
-    let ax = -2.2 * t.x, az = -2.2 * t.z, drag = t.state === 'stop' ? 3 : t.dashT > 0 ? 0.5 : 1.55;
+    let ax = -1.95 * t.x, az = -1.95 * t.z, drag = t.state === 'stop' ? 3 : t.dashT > 0 ? 0.5 : 1.55;
 
     if (t.cast > 0) { ax = az = 0; drag = 7; } else if (meteor) {
       // Havadayken rakibi izler, son anda yön sabitlenir (kaçmak mümkün)
@@ -213,7 +216,7 @@ export class Sim {
     if (r < lim) return;
     const nx = t.x / r, nz = t.z / r, vn = t.vx * nx + t.vz * nz;
     const flying = t.special > 0 && TOPS[t.kind].id === 'ejder';
-    if (!flying && t.cast <= 0 && inGap(Math.atan2(t.z, t.x)) && (vn > 18 || r > lim + 0.35)) {
+    if (!this.closed && !flying && t.cast <= 0 && inGap(Math.atan2(t.z, t.x)) && (vn > OUT_V || r > lim + 0.35)) {
       // Çıkış ağzı: yeterince hızlıysa dışarı uçar
       if (r > R + 0.3) {
         if (this.phase === 'battle' && t.state === 'play') {
@@ -331,7 +334,7 @@ export class Sim {
       t.strike -= dt;
       if (t.strike <= 0 && t.special > 0) {
         t.strike += 0.75;
-        const near = d < 15 && o.y < 4;
+        const near = d < 18 && o.y < 4;
         this.emit('bite', i, o.x, o.z, near ? 1 : 0, Math.atan2(uz, ux));
         if (near) {
           const s = t.special > 0.8 ? 1 : -1;
@@ -451,7 +454,7 @@ export class Sim {
   startClash(nx, nz, v) {
     const [a, b] = this.tops;
     let x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
-    const r = Math.hypot(x, z), k = r > 9 ? 9 / r : 1;
+    const r = Math.hypot(x, z), k = r > R * 0.62 ? R * 0.62 / r : 1;
     x *= k; z *= k;
     this.clash = { t: CLASH_T, n: [0, 0], cd: [0, 0], x, z, nx, nz, off: 0 };
     for (const t of this.tops) { t.vx = t.vz = t.vy = t.dashT = t.stun = 0; }

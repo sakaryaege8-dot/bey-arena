@@ -12,11 +12,13 @@ import { buildTop, bladeOf, giantSword } from './model.js';
 import { buildArena } from './arena.js';
 import {
   rand, ADD, floorY, count, Particles, Sparks, Shapes, Bolts, Trail, tornado, groundMesh, shellMat,
-  RING, CRACK, SIGIL, FROST, GLOW, TARGET, ImpactShader,
+  RING, CRACK, SIGIL, FROST, GLOW, TARGET, SWEEP, ImpactShader, moon,
 } from './fx.js';
 
 export const PCOL = [0xff4a2b, 0x19d3c5];
 const GHOSTS = 5, UP = new THREE.Vector3(0, 1, 0);
+// Ultimate kamera planları: [uzaklık, yükseklik oranı, başlangıç açısı, bitiş açısı]
+const SHOT = { ejder: [14, 0.42, 0.5, 0.1], kale: [15, 0.75, 0.2, -0.2], anka: [16, 0.6, 1.1, -0.9], kurt: [17, 0.5, -0.3, 0.1], kilic: [15, 0.55, -0.7, 0.3], kanat: [15, 0.38, 0, 0], ayejder: [16, 0.4, 0.45, 0.1] };
 const ease = (x) => x * x * (3 - 2 * x);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1;
 // Işıktan kanat: yelpaze tüyler
@@ -71,12 +73,20 @@ class TopView {
     this.fire = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), shellMat(0xff6408));
     this.fire.material.uniforms.mode.value = 2;
     this.storm = tornado();
+    this.whirl = tornado(0xff4a08, 0xffc04a); this.moonM = moon();
+    this.cloud = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0x3a3452, emissive: 0x9a86ff, emissiveIntensity: 0.2, roughness: 1 }), 16);
+    for (let n = 0; n < 16; n++) { const a = n * 2.4, d = Math.sqrt(n / 16) * 3.6, q = rand(1.2, 2.1); this.cloud.setMatrixAt(n, stage.m4.makeScale(q, q * 0.6, q).setPosition(Math.cos(a) * d, rand(-0.3, 0.6), Math.sin(a) * d)); }
+    this.fort = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.5, 1, 6).translate(0, 0.5, 0), new THREE.MeshPhysicalMaterial({ color: 0x9fe2ff, emissive: 0x2a8fe0, emissiveIntensity: 0.5, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.82, flatShading: true }), 16);
+    this.cloud.frustumCulled = this.fort.frustumCulled = false;
+    this.blades = new THREE.Group(); for (let n = 0; n < 6; n++) this.blades.add(giantSword());
+    this.sweep = groundMesh(SWEEP); this.tips = [new Trail(scene, 0.5), new Trail(scene, 0.5)];
+    for (const m of [this.whirl, this.moonM, this.cloud, this.fort, this.blades, this.sweep]) { m.visible = false; scene.add(m); }
     this.ice = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 1, 5).translate(0, 0.5, 0), new THREE.MeshPhysicalMaterial({ color: 0xa8e6ff, emissive: 0x2f9dff, emissiveIntensity: 0.55, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.88, flatShading: true }), 18);
     this.ice.frustumCulled = false; this.iceT = 0; this.iceAt = new THREE.Vector3();
     this.iceSeed = Array.from({ length: 18 }, (_, k) => [k / 18 * 6.283 + rand(-0.12, 0.12), k % 2 ? rand(1.7, 2.2) : rand(2.5, 3.2), rand(0.9, 2.3), rand(0.2, 0.55), rand(0, 0.25)]);
     this.sword = giantSword(); this.wings = lightWings();
     this.spirits = [0, 1].map(() => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.1, 6).translate(0, 0.3, 0), new THREE.MeshBasicMaterial({ ...ADD, color: new THREE.Color(1.1, 1.7, 2.6) })); m.visible = false; scene.add(m);
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.1, 6).translate(0, 0.3, 0), new THREE.MeshBasicMaterial({ ...ADD, color: new THREE.Color(2.0, 1.1, 2.7) })); m.visible = false; scene.add(m);
       return { m, t: new Trail(scene, 1.05), p: new THREE.Vector3() };
     });
     this.sword.visible = this.wings.visible = false; scene.add(this.sword, this.wings);
@@ -100,13 +110,15 @@ class TopView {
     const T = this.T = TOPS[kind];
     this.spinner.clear(); this.spinner.add(buildTop(kind));
     const blade = bladeOf(this.spinner.children[0].children[2]);
-    for (const g of this.ghosts) { g.geometry = blade; g.material.color.setHex(T.color); }
-    this.col = new THREE.Color(T.color);
-    this.blur.material.uniforms.c.value.setHex(T.color); this.aura.material.uniforms.c.value.setHex(T.color);
-    this.sigil.material.uniforms.c.value.setHex(T.color); this.sigil.material.uniforms.c2.value.setHex(T.color2);
-    this.glow.material.uniforms.c.value.setHex(T.color); this.mark.material.uniforms.c.value.setHex(0xff4a12);
-    this.dome.material.uniforms.c.value.setHex(T.color); this.light.color.setHex(T.color);
-    this.gyro.forEach((m, k) => m.material.color.setHex(k === 1 ? T.color2 : T.color).multiplyScalar(2.6));
+    for (const g of this.ghosts) { g.geometry = blade; g.material.color.setHex(T.fx); }
+    this.col = new THREE.Color(T.fx);
+    this.blur.material.uniforms.c.value.setHex(T.fx); this.aura.material.uniforms.c.value.setHex(T.fx);
+    this.sigil.material.uniforms.c.value.setHex(T.fx); this.sigil.material.uniforms.c2.value.setHex(T.fx2);
+    this.sigil.material.uniforms.sty.value = ['ejder', 'kale', 'anka', 'kurt', 'kilic', 'kanat', 'ayejder'].indexOf(T.id);
+    this.sweep.material.uniforms.c.value.setHex(T.fx); this.sweep.material.uniforms.c2.value.setHex(T.fx2);
+    this.glow.material.uniforms.c.value.setHex(T.fx); this.mark.material.uniforms.c.value.setHex(0xff4a12);
+    this.dome.material.uniforms.c.value.setHex(T.fx); this.light.color.setHex(T.fx);
+    this.gyro.forEach((m, k) => m.material.color.setHex(k === 1 ? T.fx2 : T.fx).multiplyScalar(2.6));
     this.reset();
   }
 
@@ -117,8 +129,9 @@ class TopView {
   }
 
   hideFx() {
-    for (const m of [this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice, ...this.gyro, ...this.ghosts, this.sword, this.wings, ...this.spirits.map((q) => q.m)]) m.visible = false;
+    for (const m of [this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice, ...this.gyro, ...this.ghosts, this.whirl, this.moonM, this.cloud, this.fort, this.blades, this.sweep, this.sword, this.wings, ...this.spirits.map((q) => q.m)]) m.visible = false;
     for (const q of this.spirits) q.t.clear();
+    for (const q of this.tips) q.clear();
     this.light.intensity = 0; this.aura.visible = false; this.trail.m.visible = false;
   }
 
@@ -167,7 +180,7 @@ class TopView {
       this.spinner.rotation.y = this.angle;
       this.wob += dt * (6 + (1 - sf) * 6);
       const w = live ? 0.03 + Math.pow(Math.max(0, 1 - sf * 1.8), 2) * 0.38 + k.stun * 0.2 : 0;
-      const slope = 0.029;
+      const slope = 0.021;
       // Hıza ve eğime göre yatış
       let fx = t.vx, fz = t.vz;
       if (S.clash) { const o = S.clash[1 - this.i], dx = o.x - t.x, dz = o.z - t.z, l = Math.hypot(dx, dz) || 1, p = 26 + Math.sin(time * 70 + this.i) * 7; fx = dx / l * p; fz = dz / l * p; }
@@ -185,11 +198,11 @@ class TopView {
     this.blur.visible = live;
     this.blur.material.uniforms.k.value = 0.25 + sf * 0.7 + Math.min(0.9, sp / 40) + k.cast + k.sp * 0.6; this.blur.material.uniforms.t.value = this.angle * 1.5;
     this.ring.visible = live && !flying; this.ring.position.y = g - t.y + 0.12;
-    this.ring.rotation.set(-t.z * 0.029, 0, t.x * 0.029);
+    this.ring.rotation.set(-t.z * 0.021, 0, t.x * 0.021);
     this.ring.material.color.setHex(t.stun > 0 ? 0x9aa7ad : PCOL[this.i]); this.ring.material.opacity = 1 - k.cast * 0.8;
     const ready = live && t.energy >= 100 && !casting;
     const u = this.aura.material.uniforms; u.t.value = time;
-    u.k.value = damp(u.k.value, casting ? 0.6 + c * 1.5 : S.clash ? 1.2 : ult ? 1.1 : t.dashT > 0 ? 0.6 : ready ? 0.42 + Math.sin(time * 7) * 0.12 : 0, 9, dt);
+    u.k.value = damp(u.k.value, casting ? 0.3 + c * 0.45 : S.clash ? 1.2 : ult ? 1.1 : t.dashT > 0 ? 0.6 : ready ? 0.42 + Math.sin(time * 7) * 0.12 : 0, 9, dt);
     this.aura.visible = u.k.value > 0.01; this.aura.scale.y = 1 + c * 1.6;
     this.light.position.set(t.x, y0 + 1.4, t.z);
     this.light.intensity = damp(this.light.intensity, live ? sf * 3 + (t.dashT > 0 ? 16 : 0) + k.cast * c * 55 + (ult ? 26 : 0) : 0, 12, dt);
@@ -202,28 +215,73 @@ class TopView {
     }
   }
 
+  // Hazırlık sahnesi: her ultimate kendi dünyasını kurar
   castFx(q, c, casting, dt, time) {
-    const { x, z } = this.group.position, S = this.stage, T = this.T, on = q > 0.01;
+    const { x, y, z } = this.group.position, S = this.stage, T = this.T, id = T.id, on = q > 0.01, g = floorY(x, z), ly = this.lean.position.y, P = S.parts, e = ease(Math.min(1, c));
     this.sigil.visible = this.glow.visible = on;
+    const gyro = { kurt: 1, kanat: 2, ayejder: 3 }[id];
     this.gyro.forEach((m, n) => {
-      m.visible = on; if (!on) return;
-      // Halkalar geniş başlar, toplanır, ateşlenince dışarı açılır
-      const s = casting ? 1.7 - ease(c) * 0.85 : 0.85 + (1 - q) * 3.4;
-      m.scale.setScalar(s); m.position.y = 0.8 + this.lean.position.y;
-      const w = time * (3 + n * 1.6) * (n % 2 ? -1 : 1) * (1 + c * 1.2);
-      m.rotation.set(w * 0.8 + n, w, n * 1.05); m.material.opacity = q;
+      m.visible = on && !!gyro; if (!m.visible) return;
+      const out = casting ? 1 : 1 + (1 - q) * 3; m.material.opacity = q;
+      if (gyro === 1) { // elektron yörüngeleri
+        const w = time * (7 + n * 3) * (n % 2 ? -1 : 1); m.scale.setScalar((1.5 - e * 0.65) * out); m.position.y = 0.8 + ly; m.rotation.set(w * 0.8 + n, w, n * 1.05);
+      } else if (gyro === 2) { // gökten inen haleler
+        m.scale.setScalar((0.6 + n * 0.32) * out); m.position.y = 0.6 + ly + (1 - e) * (6 + n * 3) + n * 1.15; m.rotation.set(Math.PI / 2 + Math.sin(time * 2 + n) * 0.06, 0, 0);
+      } else { // çapraz ay yörüngeleri
+        m.scale.setScalar((1.25 + n * 0.12) * out); m.position.y = 0.9 + ly; m.rotation.set(Math.PI / 2 + (n - 1) * 0.75, (n - 1) * 0.5, time * 2);
+      }
     });
-    if (!on) return;
-    this.sigil.position.set(x, 0, z); this.sigil.scale.setScalar(casting ? 4.4 * ease(Math.min(1, c * 2.6)) + 0.01 : 4.4 + (1 - q) * 3);
-    this.sigil.material.uniforms.t.value = time * (1 + c); this.sigil.material.uniforms.k.value = q * (0.7 + c * 0.8);
-    this.glow.position.set(x, 0, z); this.glow.scale.setScalar(7); this.glow.material.uniforms.k.value = q * c * 0.45;
-    if (!casting) return;
-    // Giderek yoğunlaşan parçacık akışı
-    for (let n = count(60 + c * 330, dt); n--;) S.parts.gather(this.group, 5.5 + c * 1.5, rand(0.35, 0.6), rand(0.16, 0.42), Math.random() < 0.6 ? T.color : T.color2, 2.4);
-    for (let n = count(20 + c * 60, dt); n--;) { const a = rand(0, 6.28), r = rand(1.4, 4); S.parts.add(x + Math.cos(a) * r, floorY(x, z) + 0.1, z + Math.sin(a) * r, 0, rand(4, 11), 0, 0.5, 0.22, T.color2, 2); }
-    if (T.id === 'kurt' && Math.random() < dt * (10 + c * 26)) {
-      const a = rand(0, 6.28), r = rand(2.5, 5), y = this.group.position.y; S.bolts.fire(x + Math.cos(a) * r, floorY(x, z) + 0.1, z + Math.sin(a) * r, x, y + 0.8 + this.lean.position.y, z, 0x9f8cff, { life: 0.14, w: 0.07, j: 0.7 });
+    for (const m of [this.whirl, this.cloud, this.fort, this.moonM]) m.visible = false;
+    this.blades.visible = id === 'kilic' && casting;
+    const sp = this.k.sp;
+    if (id === 'ayejder' && (on || sp > 0.02)) { // hilal ultimate boyunca gökte kalır
+      const k = Math.max(q * e, sp); this.moonM.visible = true; this.moonM.material.uniforms.k.value = k;
+      this.moonM.position.set(x * 0.6, 8 + k * 3, z * 0.6 - 9); this.moonM.scale.setScalar(6.5); this.moonM.quaternion.copy(S.camera.quaternion);
     }
+    if (id === 'kurt' && (on || sp > 0.02)) { // fırtına bulutu
+      const k = Math.max(q * Math.min(1, c * 1.8), sp); this.cloud.visible = true; this.cloud.position.set(x, g + 10.5, z); this.cloud.scale.setScalar(0.2 + k * 1.05); this.cloud.rotation.y = time * 0.5;
+      this.cloud.material.emissiveIntensity = Math.random() < 0.16 ? 1.5 : 0.18;
+    }
+    if (!on) return;
+    this.sigil.position.set(x, 0, z); this.sigil.scale.setScalar(casting ? (id === 'kale' || id === 'anka' ? 6.2 : 4.8) * ease(Math.min(1, c * 2.6)) + 0.01 : 5 + (1 - q) * 3);
+    this.sigil.material.uniforms.t.value = time * (1 + c * 0.6); this.sigil.material.uniforms.k.value = q * (0.75 + c * 0.7);
+    this.glow.position.set(x, 0, z); this.glow.scale.setScalar(7.5); this.glow.material.uniforms.k.value = q * c * 0.45;
+
+    if (id === 'ejder') { // ateş girdabı
+      this.whirl.visible = true; this.whirl.position.set(x, g - 0.2, z); this.whirl.scale.set(0.55 + e * 0.15, (0.15 + e * 0.95) * q, 0.55 + e * 0.15);
+      for (const m of this.whirl.children) { m.material.uniforms.t.value = time * 1.5; m.material.uniforms.k.value = q; }
+    }
+    if (id === 'kale') { // yerden yükselen buz kalesi
+      this.fort.visible = true; const M = S.m4, Q = S.q4, V = S.v3, E = S.e4, W = S.v4;
+      for (let n = 0; n < 16; n++) {
+        const a = n / 16 * 6.283 + 0.1, big = n % 2, up = Math.min(1, Math.max(0, c * 2.2 - (n % 8) * 0.12)), out = casting ? 0 : (1 - q) * 6, r = (big ? 3.1 : 2.5) + out;
+        const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = (big ? 4.4 : 2.6) * (casting ? 1 - Math.pow(1 - up, 3) : q);
+        V.set(px, floorY(px, pz) - 0.1 + (casting ? 0 : (1 - q) * 3), pz); E.set(Math.sin(a) * 0.16, a, -Math.cos(a) * 0.16); W.set(big ? 1.5 : 1.1, Math.max(0.001, h), big ? 1.5 : 1.1);
+        this.fort.setMatrixAt(n, M.compose(V, Q.setFromEuler(E), W));
+      }
+      this.fort.instanceMatrix.needsUpdate = true;
+    }
+    if (id === 'kilic') this.blades.children.forEach((m, n) => { // etrafta dönen, sonra gövdede birleşen kılıçlar
+      const a = n / 6 * 6.283 + time * (2 + c * 7), r = 3.4 * (1 - Math.pow(c, 5)); m.position.set(x + Math.cos(a) * r, g + 4.6 + Math.sin(time * 5 + n) * 0.15 - Math.pow(c, 6) * 2, z + Math.sin(a) * r);
+      m.rotation.set(Math.PI / 2, 0, a); m.scale.setScalar(0.52 * ease(Math.min(1, c * 5 - n * 0.35 < 0 ? 0 : c * 5 - n * 0.35)) + 0.001);
+    });
+    if (id === 'kanat') { // ışıktan kanatlar açılır
+      const o = ease(Math.min(1, Math.max(0, c * 1.7 - 0.3)));
+      if (casting) { this.wings.visible = o > 0.02; this.wings.position.set(x, y + 0.6 + ly, z); this.wings.rotation.y = 0; this.wings.scale.setScalar(0.35 + o * 0.85); this.wings.children[0].rotation.z = 1.25 * (1 - o); this.wings.children[1].rotation.z = -1.25 * (1 - o); }
+    }
+    if (!casting) return;
+
+    const ring = (r) => { const a = rand(0, 6.28); return [x + Math.cos(a) * r, z + Math.sin(a) * r, a]; };
+    if (id === 'ejder') for (let n = count(90 + c * 260, dt); n--;) { const [a, b, w] = ring(rand(0.8, 3.4)); P.add(a, g + 0.1, b, -Math.sin(w) * 6, rand(5, 14), Math.cos(w) * 6, rand(0.35, 0.8), rand(0.4, 1.1), Math.random() < 0.65 ? 0xff4a08 : 0xffb02e, 1.4, -3, 1.5); }
+    if (id === 'kale') for (let n = count(150, dt); n--;) { const [a, b, w] = ring(rand(1, 6)); P.add(a, g + rand(3, 8), b, -Math.sin(w) * 3, -rand(2, 6), Math.cos(w) * 3, 1, rand(0.12, 0.32), 0xe8faff, 1.6, 0, 0.6); }
+    if (id === 'anka') for (let n = count(110 + c * 260, dt); n--;) { const h = rand(0, 1), [a, b, w] = ring(1.4 + (1 - c) * 4 + h * 2.4); P.add(a, g + h * 6, b, -Math.sin(w) * 15, rand(3, 8), Math.cos(w) * 15, 0.5, rand(0.2, 0.55), Math.random() < 0.5 ? 0x22e080 : 0xe9ffd2, 1.6, 0, 1.4); }
+    if (id === 'kurt' && Math.random() < dt * (7 + c * 26)) {
+      const [a, b] = ring(rand(0, 1.4)); S.bolts.fire(a, g + 10, b, x, y + 0.9 + ly, z, Math.random() < 0.5 ? 0xffe22e : 0x8a68ff, { life: 0.16, w: 0.13 + c * 0.1, j: 1.3 });
+      const [p, o] = ring(rand(2.5, 5)); S.bolts.fire(x, y + 0.8 + ly, z, p, g + 0.1, o, 0xb59cff, { life: 0.13, w: 0.06, j: 0.8 });
+    }
+    if (id === 'kilic') for (let n = count(90, dt); n--;) { const [a, b] = ring(rand(0.2, 4.4)); P.add(a, g + 0.1, b, 0, rand(5, 13), 0, 0.6, rand(0.14, 0.34), Math.random() < 0.7 ? 0xffd65a : 0xff2438, 2.2, 0, 0.5); }
+    if (id === 'kanat') for (let n = count(130, dt); n--;) { const [a, b] = ring(rand(0.5, 5.5)); P.add(a, g + rand(6, 11), b, rand(-1.5, 1.5), -rand(3, 7), rand(-1.5, 1.5), 1.1, rand(0.2, 0.5), Math.random() < 0.6 ? 0xffffff : 0x6fb0ff, 1.5, 0, 0.8); }
+    if (id === 'ayejder') for (let n = count(80 + c * 240, dt); n--;) P.gather(this.group, 6.5, rand(0.4, 0.75), rand(0.18, 0.5), Math.random() < 0.6 ? 0x9a5cff : 0xff8ae6, 2);
   }
 
   ultFx(t, q, ult, dt, time) {
@@ -250,6 +308,7 @@ class TopView {
       if (on) {
         this.dome.position.set(x, y + 0.65, z); this.dome.scale.setScalar(1.85 * (0.6 + 0.4 * q) + Math.sin(time * 6) * 0.03);
         this.dome.rotation.y = time * 1.4; this.dome.material.uniforms.k.value = q * (t.special < 0.6 ? 0.6 + 0.4 * Math.sin(time * 40) : 1);
+        if (ult && count(5, dt)) S.shapes.ground(FROST, x, z, 3.2, 0x8fe4ff, 1.5);
         if (ult) for (let n = count(70, dt); n--;) { const a = rand(0, 6.28); S.parts.add(x + Math.cos(a) * 1.8, y + rand(0, 1.6), z + Math.sin(a) * 1.8, -Math.sin(a) * 5, rand(0, 1.6), Math.cos(a) * 5, 0.6, rand(0.12, 0.3), 0xbfefff, 2, -0.5, 1); }
       }
     }
@@ -273,10 +332,11 @@ class TopView {
       if (Math.random() < dt * 30) { const a = rand(0, 6.28), r = rand(1.5, 3.4); S.bolts.fire(x, y + 0.7, z, x + Math.cos(a) * r, floorY(x, z) + rand(0, 1.6), z + Math.sin(a) * r, 0xffe96a, { life: 0.13, w: 0.08, j: 0.6 }); }
     }
     if (id === 'kilic') {
-      this.sword.visible = on;
+      this.sword.visible = this.sweep.visible = on;
       if (on) {
         const a = -time * 14.96;
-        this.sword.position.set(x, y + 1.1, z); this.sword.rotation.y = a; this.sword.scale.setScalar(0.25 + q * 0.85);
+        this.sword.position.set(x, y + 1.1, z); this.sword.rotation.y = a; this.sword.scale.setScalar(0.25 + q * 0.95);
+        this.sweep.position.set(x, 0, z); this.sweep.scale.setScalar(8 * q + 0.01); this.sweep.material.uniforms.t.value = -a - Math.PI / 2; this.sweep.material.uniforms.k.value = q * 1.5;
         if (ult) for (let n = count(260, dt); n--;) {
           const b = a - rand(0, 0.5), r = rand(1.5, 7.4), dx = -Math.sin(b), dz = -Math.cos(b);
           S.parts.add(x + dx * r, y + 1.1 + rand(-0.2, 0.3), z + dz * r, dz * 5, rand(-0.5, 1.5), -dx * 5, rand(0.18, 0.4), rand(0.25, 0.7), Math.random() < 0.6 ? 0xffa51e : 0xff2a1a, 1.7, 0, 2);
@@ -284,8 +344,10 @@ class TopView {
       }
     }
     if (id === 'kanat') {
-      this.wings.visible = on;
-      if (on) {
+      const w = this.wings.rotation.y;
+      this.tips.forEach((tr, n) => { const s = (n ? -1 : 1) * 4.6; tr.update(x + Math.cos(w) * s, y + 2.4, z - Math.sin(w) * s, dt, this.col, 2.4, ult, 0.6); });
+      if (t.cast <= 0) this.wings.visible = on;
+      if (on && t.cast <= 0) {
         const flap = Math.sin(time * 17) * 0.22;
         this.wings.position.set(x, y + 0.7, z); this.wings.rotation.y = Math.atan2(-t.vx, -t.vz); this.wings.scale.setScalar(0.3 + q * 0.75);
         this.wings.children[0].rotation.set(0, 0, flap); this.wings.children[1].rotation.set(0, 0, -flap);
@@ -301,7 +363,7 @@ class TopView {
         const nx = x + dx * e - dz / l * w, nz = z + dz * e + dx / l * w, ny = y + 0.8 + (b.y - y) * e + Math.sin(f * Math.PI) * 3.6;
         const d = S.v3.set(nx, ny, nz).sub(g.p); if (d.lengthSq() > 1e-5) g.m.quaternion.setFromUnitVectors(UP, d.normalize());
         g.p.set(nx, ny, nz); g.m.position.copy(g.p); g.m.scale.setScalar(Math.min(1, f * 5));
-        for (let k = count(150, dt); k--;) S.parts.add(nx + rand(-0.4, 0.4), ny + rand(-0.4, 0.4), nz + rand(-0.4, 0.4), rand(-2, 2), rand(-2, 2), rand(-2, 2), rand(0.3, 0.6), rand(0.2, 0.6), Math.random() < 0.5 ? 0x5aa2ff : 0xeaf3ff, 1.8, 0, 2);
+        for (let k = count(150, dt); k--;) S.parts.add(nx + rand(-0.4, 0.4), ny + rand(-0.4, 0.4), nz + rand(-0.4, 0.4), rand(-2, 2), rand(-2, 2), rand(-2, 2), rand(0.3, 0.6), rand(0.2, 0.6), Math.random() < 0.5 ? 0x9a5cff : 0xffb0f0, 1.8, 0, 2);
       }
       g.t.update(g.p.x, g.p.y, g.p.z, dt, this.col, 2.2, go, 0.5);
     });
@@ -336,14 +398,14 @@ class TopView {
     if (!live || t.cast > 0) return;
     const ux = t.vx / (sp || 1), uz = t.vz / (sp || 1);
     if (sp > 17) for (let n = count((sp - 14) * (hot ? 7 : 2.4), dt); n--;) {
-      const w = rand(-1.5, 1.5); S.sparks.add(t.x - uz * w, t.y + rand(0.2, 1.5), t.z + ux * w, t.vx * 0.4, 0, t.vz * 0.4, rand(0.12, 0.22), Math.random() < 0.5 ? 0xffffff : T.color2, hot ? 1.7 : 0.8, 0, 0.13);
+      const w = rand(-1.5, 1.5); S.sparks.add(t.x - uz * w, t.y + rand(0.2, 1.5), t.z + ux * w, t.vx * 0.4, 0, t.vz * 0.4, rand(0.12, 0.22), Math.random() < 0.5 ? 0xffffff : T.fx2, hot ? 1.7 : 0.8, 0, 0.13);
     }
     if (flying) return;
     // Uç sürtünmesi
-    for (let n = count(hot ? 130 : Math.max(0, sp - 9) * 1.6, dt); n--;) S.sparks.add(t.x, t.y + 0.08, t.z, -t.vx * 0.25 + rand(-4, 4), rand(1, 6), -t.vz * 0.25 + rand(-4, 4), rand(0.15, 0.4), T.color2, 2.4);
+    for (let n = count(hot ? 130 : Math.max(0, sp - 9) * 1.6, dt); n--;) S.sparks.add(t.x, t.y + 0.08, t.z, -t.vx * 0.25 + rand(-4, 4), rand(1, 6), -t.vz * 0.25 + rand(-4, 4), rand(0.15, 0.4), T.fx2, 2.4);
     if (t.dashT > 0 && t.special <= 0) for (let n = count(170, dt); n--;) {
       const fire = T.id === 'ejder', a = rand(-1, 1);
-      S.parts.add(t.x - uz * a, t.y + rand(0.1, 1.2), t.z + ux * a, -t.vx * 0.12 + rand(-2, 2), fire ? rand(1, 5) : rand(-0.5, 2), -t.vz * 0.12 + rand(-2, 2), rand(0.25, 0.5), fire ? rand(0.4, 0.9) : rand(0.15, 0.45), Math.random() < 0.6 ? T.color : T.color2, fire ? 1.3 : 2, fire ? -3 : 2, 3);
+      S.parts.add(t.x - uz * a, t.y + rand(0.1, 1.2), t.z + ux * a, -t.vx * 0.12 + rand(-2, 2), fire ? rand(1, 5) : rand(-0.5, 2), -t.vz * 0.12 + rand(-2, 2), rand(0.25, 0.5), fire ? rand(0.4, 0.9) : rand(0.15, 0.45), Math.random() < 0.6 ? T.fx : T.fx2, fire ? 1.3 : 2, fire ? -3 : 2, 3);
     }
   }
 
@@ -367,12 +429,12 @@ export class Stage {
     const pm = new THREE.PMREMGenerator(r);
     s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.36;
 
-    const key = this.key = new THREE.SpotLight(0xfff0dc, 1750, 90, 0.58, 0.5, 1.8);
+    const key = this.key = new THREE.SpotLight(0xfff0dc, 1750, 90, 0.66, 0.5, 1.8);
     key.position.set(-9, 34, 12); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.04;
     key.shadow.camera.near = 14; key.shadow.camera.far = 62;
-    const rim = this.rim = new THREE.SpotLight(0x4fc8ff, 900, 90, 0.75, 0.8, 1.8); rim.position.set(18, 20, -23);
-    const warm = this.warm = new THREE.SpotLight(0xff7a3c, 110, 90, 0.75, 0.9, 1.8); warm.position.set(-24, 14, -14);
+    const rim = this.rim = new THREE.SpotLight(0x4fc8ff, 900, 130, 0.5, 0.8, 1.8); rim.position.set(34, 34, -40);
+    const warm = this.warm = new THREE.SpotLight(0xff7a3c, 110, 130, 0.55, 0.9, 1.8); warm.position.set(-40, 26, -26);
     s.add(key, key.target, rim, rim.target, warm, warm.target);
 
     this.arena = buildArena(s); this.setArena(0);
@@ -403,7 +465,7 @@ export class Stage {
   setArena(k) {
     const T = this.theme = this.arena.set(k), s = this.scene;
     s.background.setHex(T.bg); s.fog.color.setHex(T.bg); s.environmentIntensity = T.env;
-    this.key.color.setHex(T.key[0]); this.rim.color.setHex(T.rim[0]); this.warm.color.setHex(T.fill[0]); this.warm.intensity = T.fill[1];
+    this.key.color.setHex(T.key[0]); this.rim.color.setHex(T.rim[0]); this.warm.color.setHex(T.fill[0]); this.warm.intensity = T.fill[1] * 2;
   }
 
   resize() {
@@ -447,22 +509,22 @@ export class Stage {
         this.shake(k * 0.32); break;
       }
       case 'land':
-        G.ground(RING, x, z, 5, T.color, 0.5); G.ground(CRACK, x, z, 3, T.color, 0.7, { hex2: T.color2 });
-        K.spray(x, y + 0.2, z, 40, 13, T.color2, { up: 0.4 }); P.burst(x, y + 0.2, z, 26, 9, T.color, { up: 0.3 });
+        G.ground(RING, x, z, 5, T.fx, 0.5); G.ground(CRACK, x, z, 3, T.fx, 0.7, { hex2: T.fx2 });
+        K.spray(x, y + 0.2, z, 40, 13, T.fx2, { up: 0.4 }); P.burst(x, y + 0.2, z, 26, 9, T.fx, { up: 0.3 });
         this.tops[e.i].jolt(rand(-1, 1), rand(-1, 1), 0.5); this.shake(0.4); break;
       case 'dash': {
         const back = e.n + Math.PI;
-        G.ground(RING, x, z, 3.2, T.color, 0.35); G.flash(x, y + 0.7, z, 2.2, T.color, 0.2);
-        K.spray(x, y + 0.3, z, 34, 17, T.color2, { ang: back, spread: 0.65, up: 0.45, life: 0.45 });
-        P.burst(x, y + 0.4, z, 16, 7, T.color, { life: 0.4 });
-        if (T.id === 'kale') G.ground(FROST, x, z, 2.8, T.color2, 0.8);
+        G.ground(RING, x, z, 3.2, T.fx, 0.35); G.flash(x, y + 0.7, z, 2.2, T.fx, 0.2);
+        K.spray(x, y + 0.3, z, 34, 17, T.fx2, { ang: back, spread: 0.65, up: 0.45, life: 0.45 });
+        P.burst(x, y + 0.4, z, 16, 7, T.fx, { life: 0.4 });
+        if (T.id === 'kale') G.ground(FROST, x, z, 2.8, T.fx2, 0.8);
         if (T.id === 'anka') for (let n = 0; n < 26; n++) { const a = n / 26 * 6.28; P.add(x + Math.cos(a), y + 0.5, z + Math.sin(a), -Math.sin(a) * 10, 1.5, Math.cos(a) * 10, 0.4, 0.3, 0x9dffc8, 2, 0, 3); }
         if (T.id === 'kurt') for (let n = 0; n < 2; n++) this.bolts.fire(x, y + 0.6, z, x + Math.cos(e.n) * 6 + rand(-1, 1), y + 0.6, z + Math.sin(e.n) * 6 + rand(-1, 1), 0xffe96a, { life: 0.18, w: 0.09 });
         this.shake(0.12); break;
       }
       case 'cast':
-        G.ground(RING, x, z, 6, T.color, 0.55, { from: 1.6 }); G.flash(x, y + 1, z, 3, T.color2, 0.3);
-        this.punch(x, y + 1, z, { blur: 0.05, lines: 0.25, hex: T.color }); this.shake(0.22); this.hype = 1; this.eHex = T.color; break;
+        G.ground(RING, x, z, 6, T.fx, 0.55, { from: 1.6 }); G.flash(x, y + 1, z, 3, T.fx2, 0.3);
+        this.punch(x, y + 1, z, { blur: 0.05, lines: 0.25, hex: T.fx }); this.shake(0.22); this.hype = 1; this.eHex = T.fx; break;
       case 'special': this.release(e, view, T, y); break;
       case 'strike': {
         const o = view.tops[1 - e.i];
@@ -512,9 +574,9 @@ export class Stage {
         K.spray(x, y + 0.6, z, 90, 26, 0xffe25a, { ang: e.n + Math.PI, spread: 0.5 }); this.boom(x, y + 2, z, 0x5a9cff, 520);
         this.punch(x, y, z, { blur: 0.09, lines: 0.9, flash: 0.15, hex: 0x8fc0ff, kick: 4 }); this.shake(0.4); break;
       case 'bite':
-        G.sphere(x, y + 0.7, z, 4.6, 0x5aa2ff, 0.42); G.flash(x, y + 0.9, z, 7, 0xe6f1ff, 0.26); G.ground(RING, x, z, 6.5, 0x8fc4ff, 0.45); G.ground(CRACK, x, z, 4.4, 0x3f86ff, 0.9, { hex2: 0xffffff });
-        K.spray(x, y + 0.7, z, 100, 27, 0xdcebff, { up: 0.8, life: 0.8 }); P.burst(x, y + 0.7, z, 60, 15, 0x5aa2ff, { size: 0.6 });
-        this.boom(x, y + 2, z, 0x9cc8ff, 620); this.punch(x, y, z, { blur: 0.08, lines: 0.65, flash: 0.16, hex: 0xbcd9ff, kick: 3.5 }); this.shake(0.55); break;
+        G.sphere(x, y + 0.7, z, 4.6, 0x9a5cff, 0.42); G.flash(x, y + 0.9, z, 7, 0xe6f1ff, 0.26); G.ground(RING, x, z, 6.5, 0xc79aff, 0.45); G.ground(CRACK, x, z, 4.4, 0x7a3cff, 0.9, { hex2: 0xffffff });
+        K.spray(x, y + 0.7, z, 100, 27, 0xdcebff, { up: 0.8, life: 0.8 }); P.burst(x, y + 0.7, z, 60, 15, 0x9a5cff, { size: 0.6 });
+        this.boom(x, y + 2, z, 0xc49aff, 620); this.punch(x, y, z, { blur: 0.08, lines: 0.65, flash: 0.16, hex: 0xd9b8ff, kick: 3.5 }); this.shake(0.55); break;
       case 'gust':
         G.sphere(x, y + 0.6, z, 9, 0x3affa0, 0.5); G.flash(x, y + 1.4, z, 9, 0xc8ffd8, 0.3);
         for (let n = 0; n < 3; n++) G.ground(RING, x, z, 7 + n * 3, n % 2 ? 0xe4ffd8 : 0x2aff96, 0.6, { delay: n * 0.07 });
@@ -522,8 +584,8 @@ export class Stage {
         K.spray(x, y + 0.6, z, 110, 28, 0xb8ffd4, { up: 0.6 });
         this.boom(x, y + 3, z, 0x5dffb0, 1000); this.punch(x, y, z, { blur: 0.12, lines: 0.9, flash: 0.22, hex: 0x9dffcb, kick: 5 }); this.shake(0.75); break;
       case 'burst':
-        this.tops[e.i].burst(); K.spray(x, y + 0.7, z, 320, 32, T.color2, { up: 1, life: 1.2 }); P.burst(x, y + 0.7, z, 170, 22, T.color, { life: 1, size: 0.8 });
-        G.sphere(x, y + 0.6, z, 6.5, T.color, 0.5); G.flash(x, y + 1, z, 10, 0xffffff, 0.35); G.ground(RING, x, z, 11, 0xffffff, 0.75); G.ground(CRACK, x, z, 6, T.color, 1.8, { hex2: T.color2 });
+        this.tops[e.i].burst(); K.spray(x, y + 0.7, z, 320, 32, T.fx2, { up: 1, life: 1.2 }); P.burst(x, y + 0.7, z, 170, 22, T.fx, { life: 1, size: 0.8 });
+        G.sphere(x, y + 0.6, z, 6.5, T.fx, 0.5); G.flash(x, y + 1, z, 10, 0xffffff, 0.35); G.ground(RING, x, z, 11, 0xffffff, 0.75); G.ground(CRACK, x, z, 6, T.fx, 1.8, { hex2: T.fx2 });
         this.boom(x, y + 2.5, z, 0xffffff, 1100); this.punch(x, y, z, { blur: 0.14, lines: 0.9, flash: 0.3, kick: 6 }); this.shake(1); this.hype = 1; break;
       case 'out': K.spray(x, y + 0.5, z, 120, 24, 0xff7a3a, { ang: Math.atan2(z, x), spread: 1 }); G.flash(x, y + 0.8, z, 6, 0xff7a3a, 0.3); this.punch(x, y, z, { blur: 0.07, lines: 0.6, hex: 0xff9a5a }); this.shake(0.7); this.hype = 1; break;
       case 'point': this.hype = 1; break;
@@ -546,9 +608,9 @@ export class Stage {
     // Saldıranın rengiyle enerji patlaması, savurma yönüne doğru
     for (let i = 0; i < 2; i++) if (e.k & (1 << i)) {
       const T = TOPS[view.tops[i].kind], a = e.n + (i ? Math.PI : 0);
-      G.sphere(x, y, z, 1.8 + k * 2.6, T.color, 0.34); G.flash(x, y, z, 2.6 + k * 3.6, T.color, 0.24);
-      K.spray(x, y, z, 30 + k * 55, 18 + k * 22, T.color2, { ang: a, spread: 0.6, up: 0.5, life: 0.6 });
-      P.burst(x, y, z, 26 + k * 34, 10 + k * 10, T.color, { life: 0.55, size: 0.6 });
+      G.sphere(x, y, z, 1.8 + k * 2.6, T.fx, 0.34); G.flash(x, y, z, 2.6 + k * 3.6, T.fx, 0.24);
+      K.spray(x, y, z, 30 + k * 55, 18 + k * 22, T.fx2, { ang: a, spread: 0.6, up: 0.5, life: 0.6 });
+      P.burst(x, y, z, 26 + k * 34, 10 + k * 10, T.fx, { life: 0.55, size: 0.6 });
       if (T.id === 'ejder') G.ground(CRACK, x, z, 3.4, 0xff4a12, 1.1, { hex2: 0xffc050 });
       if (T.id === 'kale') { G.ground(FROST, x, z, 4.2, 0x9fe4ff, 1.1); P.burst(x, y, z, 34, 13, 0xd6f6ff, { life: 0.8, size: 0.26, grav: 14 }); }
       if (T.id === 'anka') G.ground(RING, x, z, 6, 0x4dffa8, 0.5, { delay: 0.05 });
@@ -556,7 +618,7 @@ export class Stage {
       if (T.id === 'kanat') for (const w of [0.75, -0.75]) K.spray(x, y, z, 26, 30, 0xffe25a, { ang: a + w, spread: 0.14, up: 0.4, life: 0.45 });
       if (T.id === 'ayejder') { G.ground(CRACK, x, z, 3.2, 0x5aa2ff, 0.8, { hex2: 0xffffff }); P.burst(x, y, z, 26, 10, 0xeaf3ff, { size: 0.35 }); }
       if (T.id === 'kurt') for (let n = 0; n < 3; n++) { const b = a + rand(-1.2, 1.2); this.bolts.fire(x, y, z, x + Math.cos(b) * 4, y + rand(-0.5, 1.6), z + Math.sin(b) * 4, 0xffe96a, { life: 0.2, w: 0.1 }); }
-      this.punch(x, y, z, { blur: 0.03 + k * 0.045, lines: 0.2 + k * 0.4, flash: 0.05 + k * 0.07, hex: T.color2, kick: k * 2.4 }); this.shake(0.28 + k * 0.4);
+      this.punch(x, y, z, { blur: 0.03 + k * 0.045, lines: 0.2 + k * 0.4, flash: 0.05 + k * 0.07, hex: T.fx2, kick: k * 2.4 }); this.shake(0.28 + k * 0.4);
     }
   }
 
@@ -573,15 +635,39 @@ export class Stage {
 
   // Ultimate ateşlenme anı
   release(e, view, T, y) {
-    const { x, z } = e, P = this.parts, K = this.sparks, G = this.shapes;
-    G.sphere(x, y + 1.4, z, 6, T.color, 0.5); G.flash(x, y + 1.6, z, 9, T.color2, 0.32);
-    G.ground(RING, x, z, 9, T.color, 0.6); G.ground(RING, x, z, 6, T.color2, 0.45, { delay: 0.06 });
-    K.spray(x, y + 1, z, 130, 24, T.color2, { up: 0.9, life: 0.9 }); P.burst(x, y + 1, z, 90, 15, T.color, { life: 0.8, size: 0.7 });
-    for (let n = 0; n < 60; n++) { const a = rand(0, 6.28), r = rand(0, 1.4); P.add(x + Math.cos(a) * r, y + 0.3, z + Math.sin(a) * r, 0, rand(12, 32), 0, rand(0.35, 0.8), rand(0.3, 0.8), T.color, 2, 0, 1.5); }
-    this.boom(x, y + 3, z, T.color, 900); this.punch(x, y + 1, z, { blur: 0.1, lines: 0.8, flash: 0.25, hex: T.color, kick: 4.5 }); this.shake(0.6); this.hype = 1;
-    if (T.id === 'kale') { G.ground(FROST, x, z, 10.5, 0x8fdcff, 1.9); G.sphere(x, y, z, 10, 0x6fc8ff, 0.7); P.burst(x, y + 0.4, z, 150, 26, 0xd6f6ff, { life: 1, size: 0.3, up: 0.25, drag: 2.4 }); }
-    if (T.id === 'kurt') { this.stunCol[1 - e.i] = 0xffe96a; for (let n = 0; n < 4; n++) this.bolts.fire(x + rand(-7, 7), 26, z + rand(-7, 7), x + rand(-2, 2), y, z + rand(-2, 2), n % 2 ? 0xffe96a : 0x9c8aff, { life: 0.4, w: 0.3, j: 2.2 }); }
-    if (T.id === 'ejder') G.ground(CRACK, x, z, 5, 0xff4a12, 1.5, { hex2: 0xffc050 });
+    const { x, z } = e, P = this.parts, K = this.sparks, G = this.shapes, id = T.id, tv = this.tops[e.i];
+    this.boom(x, y + 3, z, T.fx, 900); this.punch(x, y + 1, z, { blur: 0.1, lines: 0.7, flash: 0.22, hex: T.fx, kick: 4.5 }); this.shake(0.6); this.hype = 1;
+    if (id === 'ejder') { // roket gibi kalkış: ateş sütunu
+      G.ground(CRACK, x, z, 6, 0xff4a08, 2, { hex2: 0xffd060 }); G.flash(x, y + 1, z, 8, 0xffa030, 0.3);
+      for (let n = 0; n < 150; n++) { const a = rand(0, 6.28), r = rand(0, 1.2); P.add(x + Math.cos(a) * r, y + 0.3, z + Math.sin(a) * r, Math.cos(a) * 3, rand(6, 40), Math.sin(a) * 3, rand(0.4, 1.1), rand(0.6, 1.6), Math.random() < 0.6 ? 0xff4a08 : 0xffb03a, 1.3, -2, 1.6); }
+      P.burst(x, y + 0.3, z, 70, 22, 0x8a3018, { life: 1, size: 1.4, k: 0.8, up: 0.15, grav: -1 });
+    }
+    if (id === 'kale') { // buz patlaması: parçalar yere yayılır
+      G.ground(FROST, x, z, 11.5, 0x8fe4ff, 2.4); G.sphere(x, y, z, 10.5, 0xbff2ff, 0.7); G.ground(RING, x, z, 11, 0xffffff, 0.7);
+      for (let n = 0; n < 210; n++) { const a = rand(0, 6.28), v = rand(12, 34); K.add(x, y + rand(0.3, 2.5), z, Math.cos(a) * v, rand(1, 12), Math.sin(a) * v, rand(0.6, 1.2), n % 3 ? 0xbff0ff : 0xffffff, 2.6, 30, 0.018); }
+    }
+    if (id === 'anka') for (let n = 0; n < 4; n++) { // dışa açılan rüzgâr halkaları
+      G.ground(RING, x, z, 5 + n * 3, n % 2 ? 0xe4ffd8 : 0x1ee080, 0.55 + n * 0.08, { delay: n * 0.09 });
+      for (let k = 0; k < 40; k++) { const a = rand(0, 6.28), v = 20; P.add(x + Math.cos(a) * 2, y + n * 1.5, z + Math.sin(a) * 2, -Math.sin(a) * v + Math.cos(a) * 8, 2, Math.cos(a) * v + Math.sin(a) * 8, 0.7, 0.4, 0x7dffb8, 1.8, 0, 1.5); }
+    }
+    if (id === 'kurt') { // buluttan tek dev yıldırım
+      this.stunCol[1 - e.i] = 0xffe96a;
+      for (let n = 0; n < 5; n++) this.bolts.fire(x + rand(-1, 1), 30, z + rand(-1, 1), x, y, z, n % 2 ? 0xffe22e : 0xffffff, { life: 0.42, w: 0.5, j: 1.4 });
+      for (let n = 0; n < 6; n++) { const a = n * 1.047; this.bolts.fire(x, y + 0.4, z, x + Math.cos(a) * 9, y + 0.5, z + Math.sin(a) * 9, 0x9c7cff, { life: 0.35, w: 0.16, j: 1.6 }); }
+      G.ground(CRACK, x, z, 7, 0x6a48ff, 1, { hex2: 0xffffff }); G.flash(x, y + 1, z, 14, 0xffffff, 0.2); this.fx.flash = Math.max(this.fx.flash, 0.5 * calm);
+    }
+    if (id === 'kilic') { // haç biçimli ışık
+      G.flash(x, y + 1.5, z, 12, 0xffd65a, 0.4); G.ground(RING, x, z, 8.5, 0xff1c34, 0.5);
+      for (let q = 0; q < 4; q++) for (let n = 0; n < 34; n++) { const a = q * 1.5708 + 0.785, v = rand(14, 44); K.add(x, y + 1, z, Math.cos(a) * v, rand(0, 5), Math.sin(a) * v, rand(0.3, 0.7), n % 4 ? 0xffce4a : 0xff2a3c, 4, 6, 0.05); }
+    }
+    if (id === 'kanat') { // gökyüzüne ışık sütunu ve savrulan tüyler
+      G.sphere(x, y + 1.4, z, 6, 0x9fccff, 0.6); G.ground(RING, x, z, 9, 0xffffff, 0.6);
+      for (let n = 0; n < 160; n++) { const a = rand(0, 6.28), v = rand(3, 17); P.add(x, y + rand(0.5, 3), z, Math.cos(a) * v, rand(4, 15), Math.sin(a) * v, rand(0.9, 1.7), rand(0.25, 0.6), n % 3 ? 0xffffff : 0x5aa0ff, 1.5, 7, 2.2); }
+    }
+    if (id === 'ayejder') { // içe çöken gece, sonra mor dalga
+      for (let n = 0; n < 120; n++) P.gather(tv.group, 12, rand(0.3, 0.6), rand(0.3, 0.7), n % 2 ? 0x9a5cff : 0xff7ae0, 2);
+      G.sphere(x, y + 0.8, z, 7.5, 0x7a3cff, 0.7); G.ground(RING, x, z, 13, 0x9a5cff, 0.9, { delay: 0.12 }); G.ground(RING, x, z, 8, 0xff8ae6, 0.6);
+    }
   }
 
   render(view, dt, picks) {
@@ -603,10 +689,10 @@ export class Stage {
         if (t.cast > 0 && t.state === 'play') caster = i;
       });
       const [a, b] = view.tops;
-      if (this.mode === 'menu') { goal.set(Math.sin(time * 0.12) * 29, 19, Math.cos(time * 0.12) * 29); lk.set(0, 1, 0); caster = -1; } else if (view.phase === 'ready' || view.phase === 'launch') { goal.set(0, 30 * narrow, 26 * narrow); lk.set(0, 0.6, 1); } else {
+      if (this.mode === 'menu') { goal.set(Math.sin(time * 0.12) * 35, 23, Math.cos(time * 0.12) * 35); lk.set(0, 1, 0); caster = -1; } else if (view.phase === 'ready' || view.phase === 'launch') { goal.set(0, 37 * narrow, 32 * narrow); lk.set(0, 0.6, 1); } else {
         // İki topacı da kadrajda tutan, yakınlaştıkça içeri giren kamera
         const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, d = Math.hypot((a.x - b.x) / Math.min(1.5, asp), (a.z - b.z) * 1.15);
-        const q = (15.5 + Math.min(1, d / 25) * 15.5) * Math.max(1, narrow * 0.82);
+        const q = (16 + Math.min(1, d / 32) * 21) * Math.max(1, narrow * 0.82);
         goal.set(mx * 0.75, q * 1.02, q * 0.88 + mz * 0.7); lk.set(mx * 0.82, 0.9, mz * 0.8 + 0.5);
         const hi = Math.max(a.y, b.y); if (hi > 4) { lk.y += (hi - 4) * 0.5; goal.y += (hi - 4) * 0.7; goal.z += (hi - 4) * 1.5; follow = 5; }
         if (this.clash) {
@@ -615,12 +701,13 @@ export class Stage {
           goal.set(mx + (px * s / pl + w) * zz, a.y + zz * 0.55, mz + pz * s / pl * zz); lk.set(mx, a.y + 0.6, mz); follow = 5;
         }
         if (caster >= 0) {
-          const t = view.tops[caster], c = 1 - t.cast / CAST, zz = (14.5 - ease(Math.max(0, c)) * 3) * Math.max(1, narrow * 0.8), an = (caster ? -1 : 1) * (0.55 - c * 0.5);
-          goal.set(t.x + Math.sin(an) * zz, t.y + zz * 0.62, t.z + Math.cos(an) * zz); lk.set(t.x, t.y + 1.5, t.z); follow = 5.5;
+          const t = view.tops[caster], c = 1 - t.cast / CAST, [zk, el, a0, a1] = SHOT[TOPS[t.kind].id], zz = zk * (1.08 - ease(Math.max(0, c)) * 0.22) * Math.max(1, narrow * 0.8), an = (caster ? -1 : 1) * (a0 + (a1 - a0) * c);
+          goal.set(t.x + Math.sin(an) * zz, t.y + zz * el, t.z + Math.cos(an) * zz); lk.set(t.x, t.y + (el < 0.5 ? 3 : 1.5), t.z); follow = 6;
+          if (Math.hypot(goal.x, goal.z) > R - 1.5) goal.y = Math.max(goal.y, bowlY(R) + 3.6);   // duvarın arkasında kalma
         }
       }
     }
-    this.scene.fog.near = 60 * narrow; this.scene.fog.far = 120 * narrow;
+    this.scene.fog.near = 72 * narrow; this.scene.fog.far = 140 * narrow;
     const f = 1 - Math.exp(-dt * follow);
     this.camPos.lerp(goal, f); this.look.lerp(lk, f); cam.position.copy(this.camPos);
 
@@ -641,9 +728,9 @@ export class Stage {
 
     // Ultimate boyunca salon kararır, arena çizgileri topacın rengiyle yanar
     let en = 0;
-    if (this.mode === 'battle') for (const t of view.tops) if (t.state === 'play' && (t.cast > 0 || t.special > 0)) { en = 1; this.eHex = TOPS[t.kind].color; }
+    if (this.mode === 'battle') for (const t of view.tops) if (t.state === 'play' && (t.cast > 0 || t.special > 0)) { en = 1; this.eHex = TOPS[t.kind].fx; }
     this.energy = damp(this.energy, en, 5, dt);
-    this.key.intensity = this.theme.key[1] * (1 - this.energy * 0.62); this.rim.intensity = this.theme.rim[1] * (1 - this.energy * 0.35);
+    this.key.intensity = this.theme.key[1] * (1 - this.energy * 0.62); this.rim.intensity = this.theme.rim[1] * 1.7 * (1 - this.energy * 0.35);
     this.arena.update(time, this.hype, this.energy, this.eHex, this.parts.mat.uniforms.h.value);
 
     const X = this.fx, U = this.impact.uniforms;
@@ -652,8 +739,9 @@ export class Stage {
     this.v3.copy(this.focus).project(cam);
     U.ctr.value.set(this.v3.x * 0.5 + 0.5, this.v3.y * 0.5 + 0.5);
     U.blur.value = X.blur; U.lines.value = Math.min(1, X.lines + (caster >= 0 || this.clash ? 0.22 * X.dark : 0)); U.dark.value = X.dark; U.flash.value = X.flash; U.t.value = time;
-    if (caster >= 0) U.tint.value.setHex(TOPS[view.tops[caster].kind].color);
-    this.impact.enabled = X.blur > 0.002 || X.lines > 0.01 || X.dark > 0.01 || X.flash > 0.005;
+    X.grade = damp(X.grade || 0, caster >= 0 ? 0.62 : en ? 0.26 : 0, 5, dt); U.grade.value = X.grade; if (en) U.gcol.value.setHex(this.eHex);
+    if (caster >= 0) U.tint.value.setHex(TOPS[view.tops[caster].kind].fx);
+    this.impact.enabled = X.blur > 0.002 || X.lines > 0.01 || X.dark > 0.01 || X.grade > 0.01 || X.flash > 0.005;
     X.blur *= Math.exp(-dt * 7); X.lines *= Math.exp(-dt * 5); X.flash *= Math.exp(-dt * 9);
 
     this.composer.render(dt);

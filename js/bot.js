@@ -41,11 +41,11 @@ export class Bot {
     dx /= d; dz /= d;
     let mx = dx, mz = dz;
     if (this.plan === 'circle') { mx = -dz * this.side - t.x * 0.09; mz = dx * this.side - t.z * 0.09; }
-    if (r > R * 0.66) { mx -= (t.x / r) * 1.3; mz -= (t.z / r) * 1.3; }
+    if (r > R * (sim.closed ? 0.8 : 0.66)) { mx -= (t.x / r) * 1.3; mz -= (t.z / r) * 1.3; }
     sim.move(this.i, mx, mz);
 
     const outward = (t.x * mx + t.z * mz) / (r || 1);
-    if (this.plan === 'attack' && d < 11 && d > 3 && t.dashCd <= 0 && !(r > 9.5 && outward > 0.3) && rnd() < 3.2 * this.skill * dt) sim.dash(this.i);
+    if (this.plan === 'attack' && d < 13 && d > 3 && t.dashCd <= 0 && !(!sim.closed && r > R * 0.7 && outward > 0.4) && rnd() < 3.2 * this.skill * dt) sim.dash(this.i);
     if (t.energy >= 100 && d < 10 && rnd() < 1.8 * this.skill * dt) sim.special(this.i);
   }
 }

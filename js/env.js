@@ -21,7 +21,7 @@ const FADE = 'c=mix(c,bg,smoothstep(38.,85.,length(w.xz)));gl_FragColor=vec4(c,1
 function salon(g, T) {
   const line = std(T.line, { roughness: 0.5 });
   const floor = ground(std(0x141b22, { roughness: 0.55, metalness: 0.4 }), 60); floor.receiveShadow = true;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(19, 19.6, 96).rotateX(-Math.PI / 2), line); ring.position.y = -1.58;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(22.4, 23, 96).rotateX(-Math.PI / 2), line); ring.position.y = -1.58;
   g.add(floor, ring);
   const N = 800, crowd = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.42, 0.7, 3, 8), std(0xffffff, { roughness: 0.9 }), N);
   const seats = [], c = new THREE.Color(), pal = [0x2b3b46, 0x35505c, 0x453a4a, 0x59402f, 0x6b2d22, 0x1f5c5a, 0x8a7325];
@@ -53,7 +53,7 @@ function volkan(g, T) {
     float crust=smoothstep(.44,.6,n);float vein=smoothstep(.09,0.,m);vec3 c=mix(vec3(1.5,.3,.02),vec3(.09,.03,.025),crust);c+=vec3(1.9,.75,.12)*vein*(1.-crust*.55)*(.8+.2*sin(t*2.+n*20.));
     float r=length(w.xz);c*=mix(.8,.4,smoothstep(26.,16.,r));${FADE}`, T.bg)));
   const rock = std(0x2a2023, { flatShading: true, roughness: 0.95 });
-  g.add(scatter(new THREE.DodecahedronGeometry(1, 0), rock, 90, (i) => { const a = i / 90 * TAU + rnd(-0.05, 0.05), r = rnd(23, 52), s = rnd(0.7, 2.6); return [Math.cos(a) * r, -1.6, Math.sin(a) * r, rnd(0, 6), rnd(0, 6), 0, s, s * rnd(0.6, 1.2), s]; }));
+  g.add(scatter(new THREE.DodecahedronGeometry(1, 0), rock, 90, (i) => { const a = i / 90 * TAU + rnd(-0.05, 0.05), r = rnd(25, 54), s = rnd(0.7, 2.6); return [Math.cos(a) * r, -1.6, Math.sin(a) * r, rnd(0, 6), rnd(0, 6), 0, s, s * rnd(0.6, 1.2), s]; }));
   g.add(scatter(new THREE.CylinderGeometry(0.75, 1, 1, 6).translate(0, 0.5, 0), rock, 70, (i) => { const a = (i % 7) / 7 * TAU + Math.floor(i / 7) * 0.035 + rnd(-0.05, 0.05), r = rnd(29, 36); return [Math.cos(a) * r, -2, Math.sin(a) * r, 0, rnd(0, 6), 0, 1.3, rnd(2, 9), 1.3]; }));
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(9, 44, 34, 9, 4, true), shader(`float h=(o.y+17.)/34.;float a=atan(o.z,o.x);float n=fbm(vec2(a*5.,h*4.));vec3 c=mix(vec3(.05,.02,.02),vec3(.15,.05,.035),n);
     float f=smoothstep(.1,0.,abs(sin(a*2.5+n*2.4)))*smoothstep(.15,1.,h);c+=vec3(1.9,.45,.05)*f*(.7+.3*sin(t*1.7-h*14.));c+=vec3(1.4,.35,.04)*smoothstep(.86,1.,h);gl_FragColor=vec4(mix(bg,c,.35+.65*h),1.);`, T.bg, { side: THREE.DoubleSide }));
@@ -116,7 +116,7 @@ function tapinak(g, T) {
   for (const [col, off] of [[0xf38fb2, 0], [0xffc0d6, 1]]) g.add(scatter(new THREE.IcosahedronGeometry(1, 1), std(col, { flatShading: true, emissive: col, emissiveIntensity: 0.1 }), 77, (i) => { const [x, z, s] = trees[i % 22], a = rnd(0, TAU), r = rnd(0.3, 2.2) * s, k = rnd(1.1, 2) * s; return [x + Math.cos(a) * r, 3.4 * s + rnd(-0.6, 1.5) + off * 0.6, z + Math.sin(a) * r, rnd(0, 6), rnd(0, 6), 0, k, k * 0.75, k]; }));
   // Taş fenerler
   const post = std(0x77746e, { flatShading: true }), lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb050).multiplyScalar(1.8) });
-  const at = (y, sx, sy) => (i) => { const a = i / 12 * TAU + 0.26; return [Math.cos(a) * 22.6, y, Math.sin(a) * 22.6, 0, -a, 0, sx, sy, sx]; };
+  const at = (y, sx, sy) => (i) => { const a = i / 12 * TAU + 0.26; return [Math.cos(a) * 23.6, y, Math.sin(a) * 23.6, 0, -a, 0, sx, sy, sx]; };
   g.add(scatter(new THREE.CylinderGeometry(0.3, 0.45, 1, 6), post, 12, at(-0.9, 1, 1.5)), scatter(new THREE.BoxGeometry(0.7, 0.7, 0.7), lamp, 12, at(0.2, 1, 1)), scatter(new THREE.ConeGeometry(0.95, 0.6, 4), post, 12, at(0.85, 1, 1)));
   g.add(sky(`vec3 c=mix(vec3(1.,.55,.36),vec3(.42,.3,.55),smoothstep(-.02,.35,d.y));c=mix(c,vec3(.16,.16,.38),smoothstep(.3,.9,d.y));float s=distance(d,normalize(vec3(-.35,.13,-1.)));c+=vec3(1.4,.8,.4)*smoothstep(.1,.085,s)+vec3(.8,.35,.15)*exp(-s*5.)*.6;
     float cl=fbm(vec2(atan(d.z,d.x)*3.+t*.01,d.y*13.));c=mix(c,vec3(1.,.68,.6),smoothstep(.52,.8,cl)*.5*smoothstep(.7,.05,d.y));float m=.07+.09*ns(vec2(atan(d.z,d.x)*4.,1.))+.03*ns(vec2(atan(d.z,d.x)*13.,2.));c=mix(vec3(.35,.24,.36),c,smoothstep(m-.004,m+.004,d.y));gl_FragColor=vec4(c*.8,1.);`, T.bg));
@@ -129,7 +129,7 @@ function uzay(g, T) {
   g.add(deck);
   const metal = std(0x8f97b0, { metalness: 0.7, roughness: 0.4 }), dark = std(0x2b3048, { metalness: 0.6, roughness: 0.5 }), lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x8a6bff).multiplyScalar(2.2) });
   const at = (r, y, s) => (i) => { const a = i / 6 * TAU + Math.PI / 6; return [Math.cos(a) * r, y, Math.sin(a) * r, 0, -a, 0, ...s]; };
-  g.add(scatter(new THREE.BoxGeometry(1, 1, 1), metal, 6, at(22, -1.4, [10, 0.7, 1.5])), scatter(new THREE.BoxGeometry(1, 1, 1), dark, 6, at(27.5, 1, [2.4, 5.4, 4.2])), scatter(new THREE.BoxGeometry(1, 1, 1), lamp, 6, at(26.2, 1.4, [0.15, 3.4, 0.5])), scatter(new THREE.BoxGeometry(1, 1, 1), std(0x27408f, { metalness: 0.5, roughness: 0.3, emissive: 0x14277a, emissiveIntensity: 0.6 }), 6, at(37, 1, [15, 0.15, 5])));
+  g.add(scatter(new THREE.BoxGeometry(1, 1, 1), metal, 6, at(23.5, -1.4, [10, 0.7, 1.5])), scatter(new THREE.BoxGeometry(1, 1, 1), dark, 6, at(27.5, 1, [2.4, 5.4, 4.2])), scatter(new THREE.BoxGeometry(1, 1, 1), lamp, 6, at(26.2, 1.4, [0.15, 3.4, 0.5])), scatter(new THREE.BoxGeometry(1, 1, 1), std(0x27408f, { metalness: 0.5, roughness: 0.3, emissive: 0x14277a, emissiveIntensity: 0.6 }), 6, at(37, 1, [15, 0.15, 5])));
   const torus = new THREE.Mesh(new THREE.TorusGeometry(27.5, 0.55, 10, 96).rotateX(Math.PI / 2), metal); torus.position.y = -1.6; g.add(torus);
   const planet = new THREE.Mesh(new THREE.SphereGeometry(34, 48, 32), shader(`vec3 n=normalize(o);float b=fbm(vec2(n.y*7.+fbm(vec2(atan(n.z,n.x)*3.+t*.02,n.y*5.))*1.6,2.));vec3 c=mix(vec3(.45,.16,.4),vec3(1.,.62,.42),b);c=mix(c,vec3(.25,.2,.62),smoothstep(.55,.8,fbm(vec2(n.y*11.,7.))));float l=clamp(dot(n,normalize(vec3(-.6,.7,.45))),0.,1.);gl_FragColor=vec4(c*(.05+l*1.05),1.);`, T.bg));
   planet.position.set(46, -14, -92); planet.rotation.z = 0.35; g.add(planet);
