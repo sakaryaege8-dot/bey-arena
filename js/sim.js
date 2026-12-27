@@ -284,6 +284,9 @@ export class Sim {
       }
     }
     if (id === 'anka') t.special = 2.7;
+    if (id === 'kilic') { t.special = 2.3; t.strike = 0.12; }
+    if (id === 'kanat') { t.special = 2.5; t.strike = 0.25; t.zig = 0; }
+    if (id === 'ayejder') { t.special = 1.9; t.strike = 0.75; }
     if (id === 'kurt') { t.special = 1.75; t.strike = 0; o.stun = Math.max(o.stun, 0.45); }
   }
 
@@ -295,6 +298,42 @@ export class Sim {
         t.strike += 0.34;
         t.vx = ux * 46; t.vz = uz * 46; t.dashT = 0.24; t.aim = true; t.zig = 0;
         this.emit('strike', i, t.x, t.z, d, Math.atan2(uz, ux));
+      }
+    }
+    if (id === 'kilic' && t.special > 0) {
+      // Dev kılıç: her turda menzildekini biçer
+      t.vx += ux * 50 * dt; t.vz += uz * 50 * dt;
+      t.strike -= dt;
+      if (t.strike <= 0) {
+        t.strike += 0.42;
+        const near = d < 7.4 && o.y < 4;
+        this.emit('slash', i, t.x, t.z, near ? 1 : 0, Math.atan2(uz, ux));
+        if (near) { o.vx = ux * 23 - uz * 12; o.vz = uz * 23 + ux * 12; this.ultHit(1 - i, 1.7, 3.6); this.stop(0.05); }
+      }
+    }
+    if (id === 'kanat' && t.special > 0) {
+      if (t.special > 0.5) {
+        // Rakibin çevresinde ışık hızında tur
+        const k = 1 - Math.exp(-9 * dt), rad = (d - 6) * 7;
+        t.vx += (ux * rad - uz * 38 - t.vx) * k; t.vz += (uz * rad + ux * 38 - t.vz) * k;
+        t.strike -= dt;
+        if (t.strike <= 0) { t.strike += 0.24; this.emit('feather', i, t.x, t.z, d, Math.atan2(uz, ux)); if (d < 11) this.ultHit(1 - i, 0.7, 1.5); }
+      } else if (!t.zig) {
+        t.zig = 1; t.vx = ux * 48; t.vz = uz * 48; t.dashT = 0.45; t.aim = true;
+        this.emit('ram', i, t.x, t.z, d, Math.atan2(uz, ux));
+      }
+    }
+    if (id === 'ayejder') {
+      t.strike -= dt;
+      if (t.strike <= 0 && t.special > 0) {
+        t.strike += 0.75;
+        const near = d < 15 && o.y < 4;
+        this.emit('bite', i, o.x, o.z, near ? 1 : 0, Math.atan2(uz, ux));
+        if (near) {
+          const s = t.special > 0.8 ? 1 : -1;
+          o.vx = ux * 12 - uz * 19 * s; o.vz = uz * 12 + ux * 19 * s; o.stun = Math.max(o.stun, 0.3);
+          this.ultHit(1 - i, 3.6, 7.5); t.spin = Math.min(100, t.spin + 3); this.stop(0.07);
+        }
       }
     }
     if (id === 'anka') {
@@ -378,6 +417,7 @@ export class Sim {
       let dmg = (V[j] * HS * 0.62 + c * 0.1) * S[j].atk / S[i].def * (0.5 + 0.5 * o.spin / 100);
       if (lunge[j]) dmg *= S[j].skill.atk;
       if (storm[j]) dmg *= 0.95;
+      if (lunge[j] && o.special > 0 && S[j].id === 'kanat') dmg *= 1.9;
       if (shield[j]) dmg += c * 0.25;
       if (shield[i]) dmg *= 0.35;
       if (t.cast > 0) dmg *= 0.4;
@@ -386,7 +426,7 @@ export class Sim {
       if (t.hitCd > 0) dmg *= 0.35;
       this.hurt(i, dmg * DS, dmg * DL);
       if (lunge[j] && closing > 14) {
-        if (S[j].id === 'anka') { const st = Math.min(1.2, t.spin); this.hurt(i, st, 0); o.spin = Math.min(100, o.spin + st); }
+        if (S[j].id === 'anka' || S[j].id === 'ayejder') { const st = Math.min(1.2, t.spin); this.hurt(i, st, 0); o.spin = Math.min(100, o.spin + st); }
         if (S[j].id === 'kurt' && !storm[j] && t.cast <= 0) t.stun = Math.max(t.stun, 0.22);
       }
       t.energy = Math.min(100, t.energy + (t.hitCd > 0 ? 0.3 : 1) * (c * 0.4 + dmg * 0.3));

@@ -58,7 +58,7 @@ function cutin(i, T) {
 }
 
 function demo() {
-  const r = () => Math.floor(Math.random() * 4);
+  const r = () => Math.floor(Math.random() * TOPS.length);
   sim = new Sim([r(), r()]); bots = [new Bot(0), new Bot(1)];
   view = sim.view(); stage.setArena(Math.floor(Math.random() * ARENAS.length));
 }
@@ -80,7 +80,7 @@ function start(m) {
   localStorage.setItem('bey-name', $('name').value.trim());
   mode = m; me = m === 'guest' ? 1 : 0;
   if (m === 'local') names = [$('name').value.trim() || 'Oyuncu 1', 'Oyuncu 2'];
-  if (m === 'bot') { names = [myName(), 'Bot']; picks[1] = Math.floor(Math.random() * 4); }
+  if (m === 'bot') { names = [myName(), 'Bot']; picks[1] = Math.floor(Math.random() * TOPS.length); }
   if (m === 'host' || m === 'guest') return;
   toSelect();
 }

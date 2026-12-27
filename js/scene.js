@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TOPS } from './tops.js';
 import { bowlY, R, CAST } from './sim.js';
-import { buildTop } from './model.js';
+import { buildTop, bladeOf, giantSword } from './model.js';
 import { buildArena } from './arena.js';
 import {
   rand, ADD, floorY, count, Particles, Sparks, Shapes, Bolts, Trail, tornado, groundMesh, shellMat,
@@ -19,6 +19,22 @@ export const PCOL = [0xff4a2b, 0x19d3c5];
 const GHOSTS = 5, UP = new THREE.Vector3(0, 1, 0);
 const ease = (x) => x * x * (3 - 2 * x);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1;
+// Işıktan kanat: yelpaze tüyler
+function lightWings() {
+  const shapes = Array.from({ length: 7 }, (_, k) => {
+    const a = 0.12 + k * 0.19, L = 5.4 - Math.abs(k - 2.2) * 0.62, w = 0.36, c = Math.cos(a), s = Math.sin(a), sh = new THREE.Shape();
+    [[0.6, -0.08], [L * 0.7, -w], [L, 0.12], [L * 0.72, w * 0.7], [0.6, 0.1]].forEach(([x, y], n) => { const px = x * c - y * s, py = x * s + y * c; n ? sh.lineTo(px, py) : sh.moveTo(px, py); });
+    return sh;
+  });
+  const geo = new THREE.ShapeGeometry(shapes), g = new THREE.Group();
+  for (const sx of [1, -1]) {
+    const h = new THREE.Group();
+    [[0x2f86ff, 1, 0], [0xffdf4a, 0.72, 0.05]].forEach(([c, k, z]) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ ...ADD, color: new THREE.Color(c).multiplyScalar(0.95) })); m.scale.setScalar(k); m.position.z = z; h.add(m); });
+    h.scale.x = sx; g.add(h);
+  }
+  return g;
+}
+
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 class TopView {
@@ -58,6 +74,12 @@ class TopView {
     this.ice = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 1, 5).translate(0, 0.5, 0), new THREE.MeshPhysicalMaterial({ color: 0xa8e6ff, emissive: 0x2f9dff, emissiveIntensity: 0.55, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.88, flatShading: true }), 18);
     this.ice.frustumCulled = false; this.iceT = 0; this.iceAt = new THREE.Vector3();
     this.iceSeed = Array.from({ length: 18 }, (_, k) => [k / 18 * 6.283 + rand(-0.12, 0.12), k % 2 ? rand(1.7, 2.2) : rand(2.5, 3.2), rand(0.9, 2.3), rand(0.2, 0.55), rand(0, 0.25)]);
+    this.sword = giantSword(); this.wings = lightWings();
+    this.spirits = [0, 1].map(() => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.1, 6).translate(0, 0.3, 0), new THREE.MeshBasicMaterial({ ...ADD, color: new THREE.Color(1.1, 1.7, 2.6) })); m.visible = false; scene.add(m);
+      return { m, t: new Trail(scene, 1.05), p: new THREE.Vector3() };
+    });
+    this.sword.visible = this.wings.visible = false; scene.add(this.sword, this.wings);
     this.light = new THREE.PointLight(0xffffff, 0, 15, 1.7);
     scene.add(this.group, this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice, this.light);
     for (const m of [this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice]) m.visible = false;
@@ -77,7 +99,7 @@ class TopView {
     this.kind = kind;
     const T = this.T = TOPS[kind];
     this.spinner.clear(); this.spinner.add(buildTop(kind));
-    const blade = this.spinner.children[0].children[2].geometry;
+    const blade = bladeOf(this.spinner.children[0].children[2]);
     for (const g of this.ghosts) { g.geometry = blade; g.material.color.setHex(T.color); }
     this.col = new THREE.Color(T.color);
     this.blur.material.uniforms.c.value.setHex(T.color); this.aura.material.uniforms.c.value.setHex(T.color);
@@ -95,7 +117,8 @@ class TopView {
   }
 
   hideFx() {
-    for (const m of [this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice, ...this.gyro, ...this.ghosts]) m.visible = false;
+    for (const m of [this.sigil, this.glow, this.mark, this.dome, this.fire, this.storm, this.ice, ...this.gyro, ...this.ghosts, this.sword, this.wings, ...this.spirits.map((q) => q.m)]) m.visible = false;
+    for (const q of this.spirits) q.t.clear();
     this.light.intensity = 0; this.aura.visible = false; this.trail.m.visible = false;
   }
 
@@ -139,7 +162,8 @@ class TopView {
     for (const a of ['x', 'z', 'y']) { const v = 'v' + a; tilt[v] += (-tilt[a] * 210 - tilt[v] * 13) * h; tilt[a] += tilt[v] * h; }
 
     if (this.debris) this.scatter(t, dt); else {
-      this.angle -= (live ? 9 + sf * 34 + k.cast * 40 * c + k.sp * 18 : sf * 20) * dt;
+      // Ay Ejderi ters yöne döner
+      this.angle -= (T.swirl < 0 ? -1 : 1) * (live ? 9 + sf * 34 + k.cast * 40 * c + k.sp * 18 : sf * 20) * dt;
       this.spinner.rotation.y = this.angle;
       this.wob += dt * (6 + (1 - sf) * 6);
       const w = live ? 0.03 + Math.pow(Math.max(0, 1 - sf * 1.8), 2) * 0.38 + k.stun * 0.2 : 0;
@@ -246,6 +270,39 @@ class TopView {
       for (let n = count(120, dt); n--;) S.parts.add(x + rand(-1, 1), y + rand(0, 1.4), z + rand(-1, 1), rand(-3, 3), rand(0, 5), rand(-3, 3), 0.3, rand(0.15, 0.45), Math.random() < 0.6 ? 0xffe14a : 0x8a78ff, 2.4);
       if (Math.random() < dt * 30) { const a = rand(0, 6.28), r = rand(1.5, 3.4); S.bolts.fire(x, y + 0.7, z, x + Math.cos(a) * r, floorY(x, z) + rand(0, 1.6), z + Math.sin(a) * r, 0xffe96a, { life: 0.13, w: 0.08, j: 0.6 }); }
     }
+    if (id === 'kilic') {
+      this.sword.visible = on;
+      if (on) {
+        const a = -time * 14.96;
+        this.sword.position.set(x, y + 1.1, z); this.sword.rotation.y = a; this.sword.scale.setScalar(0.25 + q * 0.85);
+        if (ult) for (let n = count(260, dt); n--;) {
+          const b = a - rand(0, 0.5), r = rand(1.5, 7.4), dx = -Math.sin(b), dz = -Math.cos(b);
+          S.parts.add(x + dx * r, y + 1.1 + rand(-0.2, 0.3), z + dz * r, dz * 5, rand(-0.5, 1.5), -dx * 5, rand(0.18, 0.4), rand(0.25, 0.7), Math.random() < 0.6 ? 0xffa51e : 0xff2a1a, 1.7, 0, 2);
+        }
+      }
+    }
+    if (id === 'kanat') {
+      this.wings.visible = on;
+      if (on) {
+        const flap = Math.sin(time * 17) * 0.22;
+        this.wings.position.set(x, y + 0.7, z); this.wings.rotation.y = Math.atan2(-t.vx, -t.vz); this.wings.scale.setScalar(0.3 + q * 0.75);
+        this.wings.children[0].rotation.set(0, 0, flap); this.wings.children[1].rotation.set(0, 0, -flap);
+        if (ult) for (let n = count(110, dt); n--;) S.parts.add(x + rand(-2, 2), y + rand(0.4, 3), z + rand(-2, 2), -t.vx * 0.1, rand(-1, 1), -t.vz * 0.1, rand(0.4, 0.8), rand(0.15, 0.45), Math.random() < 0.5 ? 0xffe25a : 0x4f9cff, 2, 1.5, 1);
+      }
+    }
+    if (id === 'ayejder') this.spirits.forEach((g, n) => {
+      const f = ult ? (1.9 - 0.75 * n - t.special) / 0.75 : 0, go = f > 0 && f < 1, side = n ? 1 : -1, b = S.tops[1 - this.i].group.position;
+      g.m.visible = go;
+      if (go) {
+        // Kıvrılarak rakibe uçan ejder ruhu
+        const e = f * f * (2 - f), dx = b.x - x, dz = b.z - z, l = Math.hypot(dx, dz) || 1, w = Math.sin(f * Math.PI) * 5.5 * side + Math.sin(f * 15) * 0.7;
+        const nx = x + dx * e - dz / l * w, nz = z + dz * e + dx / l * w, ny = y + 0.8 + (b.y - y) * e + Math.sin(f * Math.PI) * 3.6;
+        const d = S.v3.set(nx, ny, nz).sub(g.p); if (d.lengthSq() > 1e-5) g.m.quaternion.setFromUnitVectors(UP, d.normalize());
+        g.p.set(nx, ny, nz); g.m.position.copy(g.p); g.m.scale.setScalar(Math.min(1, f * 5));
+        for (let k = count(150, dt); k--;) S.parts.add(nx + rand(-0.4, 0.4), ny + rand(-0.4, 0.4), nz + rand(-0.4, 0.4), rand(-2, 2), rand(-2, 2), rand(-2, 2), rand(0.3, 0.6), rand(0.2, 0.6), Math.random() < 0.5 ? 0x5aa2ff : 0xeaf3ff, 1.8, 0, 2);
+      }
+      g.t.update(g.p.x, g.p.y, g.p.z, dt, this.col, 2.2, go, 0.5);
+    });
     // Buz kristalleri: donan rakibin etrafında yerden fışkırır
     this.ice.visible = this.iceT > 0;
     if (this.iceT > 0) {
@@ -419,6 +476,28 @@ export class Stage {
         P.burst(x, y + 0.5, z, 210, 21, 0xff5512, { life: 1.1, size: 1.2, k: 1.6, grav: -1, drag: 3.4, up: 1.1 }); P.burst(x, y + 0.5, z, 120, 30, 0xffc04a, { life: 1.3, size: 0.35, k: 3, up: 0.9 });
         K.spray(x, y + 0.5, z, 280, 38, 0xffa53a, { up: 0.9, life: 1.1 });
         this.boom(x, y + 3, z, 0xff8a3a, 1700); this.punch(x, y, z, { blur: 0.17, lines: 1, flash: 0.45, hex: 0xffb060, kick: 7 }); this.shake(1); this.hype = 1; break;
+      case 'slash': {
+        const o = view.tops[1 - e.i];
+        this.shake(0.22);
+        if (!e.v) break;
+        G.flash(o.x, o.y + 0.9, o.z, 5, 0xffc040, 0.2); G.ground(CRACK, o.x, o.z, 3.8, 0xff3018, 0.8, { hex2: 0xffd060 }); G.ground(RING, x, z, 7.5, 0xffb02a, 0.32);
+        K.spray(o.x, o.y + 0.8, o.z, 90, 30, 0xffcf5a, { ang: e.n + 0.45, spread: 0.6, life: 0.7 });
+        this.boom(o.x, o.y + 2, o.z, 0xffa030, 480); this.punch(o.x, o.y, o.z, { blur: 0.06, lines: 0.5, flash: 0.12, hex: 0xffc860, kick: 2.5 }); this.shake(0.5); break;
+      }
+      case 'feather': {
+        const o = view.tops[1 - e.i];
+        // Altın tüyler rakibe saplanır
+        for (let n = 0; n < 7; n++) { const a = rand(-0.12, 0.12) + e.n, v = Math.max(20, e.v / 0.16); K.add(x + rand(-1, 1), y + rand(0.8, 2.6), z + rand(-1, 1), Math.cos(a) * v, rand(-6, -2), Math.sin(a) * v, 0.24, n % 2 ? 0xffe04a : 0x7ab4ff, 4.5, 0, 0.045); }
+        G.flash(o.x, o.y + 0.8, o.z, 2.6, 0xffe25a, 0.18); K.spray(o.x, o.y + 0.7, o.z, 16, 14, 0xffe88a); this.shake(0.14); break;
+      }
+      case 'ram':
+        G.sphere(x, y + 0.8, z, 4.5, 0x2f86ff, 0.35); G.flash(x, y + 0.8, z, 6, 0xffe25a, 0.25); G.ground(RING, x, z, 7, 0x4f9cff, 0.45);
+        K.spray(x, y + 0.6, z, 90, 26, 0xffe25a, { ang: e.n + Math.PI, spread: 0.5 }); this.boom(x, y + 2, z, 0x5a9cff, 520);
+        this.punch(x, y, z, { blur: 0.09, lines: 0.9, flash: 0.15, hex: 0x8fc0ff, kick: 4 }); this.shake(0.4); break;
+      case 'bite':
+        G.sphere(x, y + 0.7, z, 4.6, 0x5aa2ff, 0.42); G.flash(x, y + 0.9, z, 7, 0xe6f1ff, 0.26); G.ground(RING, x, z, 6.5, 0x8fc4ff, 0.45); G.ground(CRACK, x, z, 4.4, 0x3f86ff, 0.9, { hex2: 0xffffff });
+        K.spray(x, y + 0.7, z, 100, 27, 0xdcebff, { up: 0.8, life: 0.8 }); P.burst(x, y + 0.7, z, 60, 15, 0x5aa2ff, { size: 0.6 });
+        this.boom(x, y + 2, z, 0x9cc8ff, 620); this.punch(x, y, z, { blur: 0.08, lines: 0.65, flash: 0.16, hex: 0xbcd9ff, kick: 3.5 }); this.shake(0.55); break;
       case 'gust':
         G.sphere(x, y + 0.6, z, 9, 0x3affa0, 0.5); G.flash(x, y + 1.4, z, 9, 0xc8ffd8, 0.3);
         for (let n = 0; n < 3; n++) G.ground(RING, x, z, 7 + n * 3, n % 2 ? 0xe4ffd8 : 0x2aff96, 0.6, { delay: n * 0.07 });
@@ -456,6 +535,9 @@ export class Stage {
       if (T.id === 'ejder') G.ground(CRACK, x, z, 3.4, 0xff4a12, 1.1, { hex2: 0xffc050 });
       if (T.id === 'kale') { G.ground(FROST, x, z, 4.2, 0x9fe4ff, 1.1); P.burst(x, y, z, 34, 13, 0xd6f6ff, { life: 0.8, size: 0.26, grav: 14 }); }
       if (T.id === 'anka') G.ground(RING, x, z, 6, 0x4dffa8, 0.5, { delay: 0.05 });
+      if (T.id === 'kilic') { G.ground(CRACK, x, z, 3, 0xff2a1a, 0.8, { hex2: 0xffc22e }); K.spray(x, y, z, 45, 40, 0xffc22e, { ang: a, spread: 0.16, up: 0.25, life: 0.45 }); }
+      if (T.id === 'kanat') for (const w of [0.75, -0.75]) K.spray(x, y, z, 26, 30, 0xffe25a, { ang: a + w, spread: 0.14, up: 0.4, life: 0.45 });
+      if (T.id === 'ayejder') { G.ground(CRACK, x, z, 3.2, 0x5aa2ff, 0.8, { hex2: 0xffffff }); P.burst(x, y, z, 26, 10, 0xeaf3ff, { size: 0.35 }); }
       if (T.id === 'kurt') for (let n = 0; n < 3; n++) { const b = a + rand(-1.2, 1.2); this.bolts.fire(x, y, z, x + Math.cos(b) * 4, y + rand(-0.5, 1.6), z + Math.sin(b) * 4, 0xffe96a, { life: 0.2, w: 0.1 }); }
       this.punch(x, y, z, { blur: 0.03 + k * 0.045, lines: 0.2 + k * 0.4, flash: 0.05 + k * 0.07, hex: T.color2, kick: k * 2.4 }); this.shake(0.28 + k * 0.4);
     }

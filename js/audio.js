@@ -97,6 +97,10 @@ export function sound(e) {
     case 'boom': tone(95, 1.3, 1, 'sine', 24); hiss(1.3, 1, 1800, 90, 0.4); hiss(0.25, 0.8, 5500, 900, 0.5); tone(58, 0.9, 0.5, 'triangle', 28, 0.05); break;
     case 'gust': hiss(0.9, 0.9, 500, 4800, 0.6); tone(110, 0.8, 0.6, 'sine', 40); break;
     case 'strike': hiss(0.16, 0.8, 7500, 1500, 0.6); tone(1500, 0.14, 0.18, 'sawtooth', 160); tone(80, 0.25, 0.45, 'sine', 40); break;
+    case 'slash': hiss(0.2, 0.55, 1200, 6500, 1.6); if (e.v) { [1, 1.5, 2.3, 3.1].forEach((m, k) => tone(820 * m, 0.5 / (k + 1), 0.16, 'triangle')); tone(90, 0.3, 0.6, 'sine', 40); } break;
+    case 'feather': hiss(0.1, 0.25, 5000, 8000, 3); tone(1700 + Math.random() * 500, 0.09, 0.07, 'triangle', 900); break;
+    case 'ram': hiss(0.4, 0.7, 700, 6000, 0.8); tone(110, 0.4, 0.5, 'sawtooth', 420); break;
+    case 'bite': tone(170, 0.55, 0.45, 'sawtooth', 48); hiss(0.45, 0.7, 2600, 280, 0.7); tone(75, 0.4, 0.6, 'sine', 32); break;
     case 'frozen': for (let k = 0; k < 7; k++) tone(1500 + Math.random() * 2600, 0.35, 0.07, 'sine', 1200, k * 0.035); hiss(0.4, 0.3, 7000, 3500, 2); break;
     case 'burst': hiss(0.7, 0.9, 4000, 300, 0.5); tone(160, 0.6, 0.7, 'sine', 32); for (let k = 0; k < 6; k++) tone(900 + Math.random() * 2200, 0.2, 0.09, 'triangle', 400, 0.08 + k * 0.07); break;
     case 'out': hiss(0.5, 0.45, 2500, 300); tone(420, 0.6, 0.2, 'sawtooth', 70); break;
