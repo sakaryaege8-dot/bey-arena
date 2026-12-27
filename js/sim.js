@@ -9,6 +9,9 @@ export const COUNTDOWN = 3;
 export const LAUNCH_TIME = 5;
 export const CAST = 1.15;          // ultimate hazırlık süresi
 export const VMAX = 48;
+export const CLASH_T = 2.4;        // düello süresi
+export const CLASH_LEAD = 10;      // bu farka ulaşan erken kazanır
+const CLASH_WIN = 0.55;            // iki saldırı en fazla bu kadar arayla başlamış olmalı
 const HS = 0.6;                     // çarpışma hızını hasara çeviren ölçek
 export const GAPS = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]; // çıkış ağızları
 export const GAP_HALF = 0.2;
@@ -29,7 +32,7 @@ const newTop = (kind) => ({
   kind, x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0,
   spin: 0, energy: 0, lock: 100,
   dashCd: 0, dashT: 0, special: 0, stun: 0, cast: 0,
-  aim: false, zig: 0, strike: 0, hitCd: 0,
+  aim: false, dashAge: 9, zig: 0, strike: 0, hitCd: 0,
   launched: false, power: 0,
   state: 'wait',               // wait | play | stop | out | burst
   mx: 0, mz: 0, wantDash: 0, wantSpecial: 0,
@@ -55,7 +58,7 @@ export class Sim {
     const energy = this.tops ? this.tops.map((t) => t.energy * 0.5) : [0, 0];
     this.tops = this.kinds.map(newTop);
     this.tops.forEach((t, i) => { t.x = i ? 9 : -9; t.energy = energy[i]; });
-    this.freeze = 0; this.freezeCd = 0;
+    this.freeze = 0; this.freezeCd = 0; this.clash = null; this.clashCd = 0;
     this.roundWinner = -1;
     this.setPhase('ready');
   }
@@ -67,8 +70,8 @@ export class Sim {
     this.tops[i].mz = z * k;
   }
 
-  dash(i) { this.tops[i].wantDash = 0.15; }
-  special(i) { this.tops[i].wantSpecial = 0.15; }
+  dash(i) { if (this.clash) this.mash(i); else this.tops[i].wantDash = 0.15; }
+  special(i) { if (!this.clash) this.tops[i].wantSpecial = 0.15; }
 
   launch(i, power) {
     const t = this.tops[i];
@@ -90,7 +93,7 @@ export class Sim {
         break;
       case 'battle':
         if (this.freeze > 0) { this.freeze -= dt; break; }
-        this.battle(dt);
+        if (this.clash) this.stepClash(dt); else this.battle(dt);
         break;
       case 'roundEnd':
         this.battle(dt);
@@ -121,7 +124,8 @@ export class Sim {
 
   battle(dt) {
     const T = this.tops;
-    this.freezeCd -= dt;
+    this.freezeCd -= dt; this.clashCd -= dt;
+    for (const t of T) t.dashAge += dt;
     // Biri ultimate hazırlarken rakibi ağır çekime girer
     const sd = [0, 1].map((i) => (T[1 - i].cast > 0 && T[i].cast <= 0 ? dt * 0.3 : dt));
     for (let i = 0; i < 2; i++) this.moveTop(i, sd[i]);
@@ -245,7 +249,7 @@ export class Sim {
     }
     t.zig = S.id === 'kurt' ? 1 : 0;
     t.vx = t.vx * 0.15 + dx * K.speed; t.vz = t.vz * 0.15 + dz * K.speed;
-    t.dashT = K.dur; t.dashCd = K.cd; t.wantDash = 0;
+    t.dashT = K.dur; t.dashAge = 0; t.dashCd = K.cd; t.wantDash = 0;
     t.spin = Math.max(1, t.spin - K.cost);
     this.emit('dash', i, t.x, t.z, K.speed, Math.atan2(dz, dx));
   }
@@ -394,6 +398,11 @@ export class Sim {
     const closing = va + vb;
     if (closing <= 0) return;
 
+    if (this.phase === 'battle' && this.clashCd <= 0 && [a, b].every((t) => t.dashAge < CLASH_WIN && t.special <= 0 && t.cast <= 0)) {
+      this.startClash(nx, nz, closing);
+      return;
+    }
+
     const T = [a, b], V = [Math.max(0, va), Math.max(0, vb)];
     const S = T.map((t) => TOPS[t.kind]);
     const shield = T.map((t, i) => t.special > 0 && S[i].id === 'kale');
@@ -438,6 +447,56 @@ export class Sim {
     this.emit('hit', -1, (a.x + b.x) / 2, (a.z + b.z) / 2, closing, Math.atan2(nz, nx), (lunge[0] ? 1 : 0) + (lunge[1] ? 2 : 0));
   }
 
+  // ---- Clash: iki saldırı kafa kafaya gelince tuşa basma düellosu ----
+  startClash(nx, nz, v) {
+    const [a, b] = this.tops;
+    let x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    const r = Math.hypot(x, z), k = r > 9 ? 9 / r : 1;
+    x *= k; z *= k;
+    this.clash = { t: CLASH_T, n: [0, 0], cd: [0, 0], x, z, nx, nz, off: 0 };
+    for (const t of this.tops) { t.vx = t.vz = t.vy = t.dashT = t.stun = 0; }
+    this.emit('clash', -1, x, z, v, Math.atan2(nz, nx));
+  }
+
+  mash(i) {
+    const c = this.clash;
+    if (c.cd[i] > 0) return;       // insan üstü hızları sayma
+    c.cd[i] = 0.045; c.n[i]++;
+    this.emit('mash', i, c.x + c.nx * c.off, c.z + c.nz * c.off, c.n[i], Math.atan2(c.nz, c.nx));
+  }
+
+  stepClash(dt) {
+    const c = this.clash, [a, b] = this.tops, lead = c.n[0] - c.n[1];
+    c.t -= dt; c.cd[0] -= dt; c.cd[1] -= dt;
+    // Önde olan rakibini adım adım iter
+    c.off += (clamp(lead * 0.28, -2.8, 2.8) - c.off) * (1 - Math.exp(-9 * dt));
+    const cx = c.x + c.nx * c.off, cz = c.z + c.nz * c.off, f = 1 - Math.exp(-22 * dt);
+    [[a, -1], [b, 1]].forEach(([t, s]) => {
+      t.x += (cx + c.nx * TR * s - t.x) * f; t.z += (cz + c.nz * TR * s - t.z) * f;
+      t.y = bowlY(Math.hypot(t.x, t.z)); t.vx = t.vz = t.vy = 0;
+    });
+    if (c.t <= 0 || Math.abs(lead) >= CLASH_LEAD) this.endClash(lead, cx, cz);
+  }
+
+  endClash(lead, x, z) {
+    const { nx, nz } = this.clash, w = lead > 0 ? 0 : lead < 0 ? 1 : -1;
+    this.clash = null; this.clashCd = 3;
+    this.tops.forEach((t, i) => {
+      const s = i ? 1 : -1;
+      t.dashCd = 0.6; t.dashAge = 9; t.wantDash = t.wantSpecial = 0;
+      if (w < 0) { t.vx = nx * s * 20; t.vz = nz * s * 20; this.ultHit(i, 2, 4); } else if (i === w) {
+        t.vx = -nx * s * 8; t.vz = -nz * s * 8;
+        t.energy = Math.min(100, t.energy + 22); t.spin = Math.min(100, t.spin + 3);
+      } else {
+        const k = 0.75 + 0.25 * Math.min(1, Math.abs(lead) / CLASH_LEAD);
+        t.vx = nx * s * 36 * k; t.vz = nz * s * 36 * k; t.stun = 0.4;
+        this.ultHit(i, 8 * k, 15 * k);
+      }
+    });
+    this.emit('clashEnd', w, x, z, Math.abs(lead), Math.atan2(nz, nx));
+    this.stop(0.12);
+  }
+
   checkTop(i) {
     const t = this.tops[i];
     if (t.state !== 'play' || this.phase !== 'battle') return;
@@ -463,6 +522,7 @@ export class Sim {
   view() {
     return {
       phase: this.phase, t: this.t, round: this.round, score: [...this.score], winner: this.winner,
+      clash: this.clash ? [this.clash.t, ...this.clash.n] : null,
       tops: this.tops.map((t) => ({
         kind: t.kind, x: t.x, y: t.y, z: t.z, vx: t.vx, vz: t.vz, spin: t.spin, energy: t.energy, lock: t.lock,
         dashCd: t.dashCd, dashT: t.dashT, special: t.special, stun: t.stun, cast: t.cast, state: t.state, launched: t.launched,
@@ -478,10 +538,10 @@ const NUM = ['kind', 'x', 'y', 'z', 'vx', 'vz', 'spin', 'energy', 'lock', 'dashC
 const rd = (v) => Math.round(v * 1000) / 1000;
 
 export const pack = (v) => [PH.indexOf(v.phase), rd(v.t), v.round, v.score, v.winner,
-  v.tops.map((t) => [...NUM.map((k) => rd(t[k])), ST.indexOf(t.state), t.launched ? 1 : 0])];
+  v.tops.map((t) => [...NUM.map((k) => rd(t[k])), ST.indexOf(t.state), t.launched ? 1 : 0]), v.clash && v.clash.map(rd)];
 
 export const unpack = (p) => ({
-  phase: PH[p[0]], t: p[1], round: p[2], score: p[3], winner: p[4],
+  phase: PH[p[0]], t: p[1], round: p[2], score: p[3], winner: p[4], clash: p[6] || null,
   tops: p[5].map((a) => {
     const t = {};
     NUM.forEach((k, i) => { t[k] = a[i]; });

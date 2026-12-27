@@ -20,6 +20,13 @@ export class Bot {
     }
     if (sim.phase !== 'battle') { sim.move(this.i, 0, 0); return; }
 
+    if (sim.clash) {
+      // Düelloda saniyede yaklaşık 5-7 basış
+      this.mash = (this.mash ?? 0.25) - dt;
+      if (this.mash <= 0) { sim.dash(this.i); this.mash = (0.9 + rnd() * 0.9) / (4.4 + this.skill * 4.4); }
+      return;
+    }
+    this.mash = undefined;
     this.think -= dt;
     if (this.think <= 0) {
       this.think = 0.35 + rnd() * 0.6;

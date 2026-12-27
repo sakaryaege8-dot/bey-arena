@@ -97,6 +97,9 @@ export function sound(e) {
     case 'boom': tone(95, 1.3, 1, 'sine', 24); hiss(1.3, 1, 1800, 90, 0.4); hiss(0.25, 0.8, 5500, 900, 0.5); tone(58, 0.9, 0.5, 'triangle', 28, 0.05); break;
     case 'gust': hiss(0.9, 0.9, 500, 4800, 0.6); tone(110, 0.8, 0.6, 'sine', 40); break;
     case 'strike': hiss(0.16, 0.8, 7500, 1500, 0.6); tone(1500, 0.14, 0.18, 'sawtooth', 160); tone(80, 0.25, 0.45, 'sine', 40); break;
+    case 'clash': [1, 1.41, 2.2, 3.3].forEach((m, k) => tone(520 * m, 0.9 / (k * 0.5 + 1), 0.2, 'triangle')); hiss(0.5, 0.9, 5200, 700, 0.6); tone(85, 0.7, 0.9, 'sine', 32); tone(110, 2.2, 0.16, 'sawtooth', 440); break;
+    case 'mash': tone(380 + Math.min(20, e.v) * 38, 0.09, 0.15, e.i ? 'triangle' : 'square', 700 + e.v * 40); hiss(0.07, 0.3, 3800, 1800, 1); break;
+    case 'clashEnd': tone(100, 1, 1, 'sine', 26); hiss(0.9, 1, 4500, 140, 0.4); [660, 880, 1320].forEach((f, k) => tone(f, 0.3, 0.13, 'square', f, 0.12 + k * 0.08)); break;
     case 'slash': hiss(0.2, 0.55, 1200, 6500, 1.6); if (e.v) { [1, 1.5, 2.3, 3.1].forEach((m, k) => tone(820 * m, 0.5 / (k + 1), 0.16, 'triangle')); tone(90, 0.3, 0.6, 'sine', 40); } break;
     case 'feather': hiss(0.1, 0.25, 5000, 8000, 3); tone(1700 + Math.random() * 500, 0.09, 0.07, 'triangle', 900); break;
     case 'ram': hiss(0.4, 0.7, 700, 6000, 0.8); tone(110, 0.4, 0.5, 'sawtooth', 420); break;

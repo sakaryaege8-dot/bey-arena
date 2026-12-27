@@ -1,4 +1,4 @@
-import { Sim, STEP, COUNTDOWN, LAUNCH_TIME, gauge, pack, unpack, lerpView } from './sim.js';
+import { Sim, STEP, CLASH_T, CLASH_LEAD, COUNTDOWN, LAUNCH_TIME, gauge, pack, unpack, lerpView } from './sim.js';
 import { TOPS } from './tops.js';
 import { ARENAS, arenaOk } from './arenas.js';
 import { Bot } from './bot.js';
@@ -202,6 +202,7 @@ function buildHud() {
   const rows = mode === 'local' ? k.map((x) => line('', x)) : [line('', k[0]), 'Esc: duraklat'];
   for (const r of rows) { const s = document.createElement('span'); s.textContent = r; $('tips').append(s); }
   const tap = isTouch ? 'Atıl düğmesine' : 'Boşluk tuşuna';
+  $('clash-tip').textContent = mode === 'local' ? `Hızlı bas! ${names[0]}: Boşluk, ${names[1]}: K` : isTouch ? 'Saldır düğmesine hızlı hızlı bas!' : 'Boşluk tuşuna hızlı hızlı bas!';
   $('launch-tip').textContent = mode === 'local' ? `İbre kırmızıdayken bas: ${names[0]} Boşluk, ${names[1]} K` : `İbre kırmızıdayken ${tap} bas`;
 }
 
@@ -231,6 +232,13 @@ function drawHud() {
     const n = Math.ceil(COUNTDOWN - view.t);
     if (n !== lastBeep && n > 0) { lastBeep = n; snd.beep(false); big(String(n), '', 0.95); }
   }
+  const C = view.phase === 'battle' ? view.clash : null;
+  $('clash').hidden = !C;
+  if (C) {
+    $('tug').style.transform = `scaleX(${Math.max(0.03, Math.min(0.97, 0.5 + (C[1] - C[2]) / CLASH_LEAD / 2))})`;
+    $('c0').textContent = C[1]; $('c1').textContent = C[2];
+    $('ctime').style.transform = `scaleX(${Math.max(0, C[0] / CLASH_T)})`;
+  }
   const L = view.phase === 'launch';
   $('launch').hidden = !L;
   if (L) {
@@ -255,6 +263,8 @@ function onEvent(e) {
   if (e.e === 'go') { snd.beep(true); big('FIRLAT!', '', 0.9, '#ffd21f'); }
   if (e.e === 'cast') cutin(e.i, TOPS[e.v]);
   if (e.e === 'perfect') toast(`${names[e.i]}: kusursuz atış!`);
+  if (e.e === 'mash') { const el = document.querySelector('.tug'); el.classList.remove('p'); void el.offsetWidth; el.classList.add('p'); }
+  if (e.e === 'clashEnd') big(e.i < 0 ? 'BERABERE!' : `${names[e.i]} KAZANDI!`, '', 0.9, col);
   if (e.e === 'draw') big('BERABERE', 'Raund tekrar', 2.4);
   if (e.e === 'point') {
     const s = view.tops[1 - e.i].state;

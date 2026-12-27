@@ -169,7 +169,9 @@ class TopView {
       const w = live ? 0.03 + Math.pow(Math.max(0, 1 - sf * 1.8), 2) * 0.38 + k.stun * 0.2 : 0;
       const slope = 0.029;
       // Hıza ve eğime göre yatış
-      const lx = -t.z * slope * 0.8 + t.vz * 0.0125, lz = t.x * slope * 0.8 - t.vx * 0.0125;
+      let fx = t.vx, fz = t.vz;
+      if (S.clash) { const o = S.clash[1 - this.i], dx = o.x - t.x, dz = o.z - t.z, l = Math.hypot(dx, dz) || 1, p = 26 + Math.sin(time * 70 + this.i) * 7; fx = dx / l * p; fz = dz / l * p; }
+      const lx = -t.z * slope * 0.8 + fz * 0.0125, lz = t.x * slope * 0.8 - fx * 0.0125;
       this.lx = damp(this.lx || 0, lx, 14, dt); this.lz = damp(this.lz || 0, lz, 14, dt);
       let rx = this.lx + Math.cos(this.wob) * w + THREE.MathUtils.clamp(tilt.x, -0.6, 0.6), rz = this.lz + Math.sin(this.wob) * w + THREE.MathUtils.clamp(tilt.z, -0.6, 0.6);
       let ly = Math.max(0, tilt.y) + ease(Math.min(1, c * 1.6)) * 1.5 * k.cast;
@@ -187,7 +189,7 @@ class TopView {
     this.ring.material.color.setHex(t.stun > 0 ? 0x9aa7ad : PCOL[this.i]); this.ring.material.opacity = 1 - k.cast * 0.8;
     const ready = live && t.energy >= 100 && !casting;
     const u = this.aura.material.uniforms; u.t.value = time;
-    u.k.value = damp(u.k.value, casting ? 0.6 + c * 1.5 : ult ? 1.1 : t.dashT > 0 ? 0.6 : ready ? 0.42 + Math.sin(time * 7) * 0.12 : 0, 9, dt);
+    u.k.value = damp(u.k.value, casting ? 0.6 + c * 1.5 : S.clash ? 1.2 : ult ? 1.1 : t.dashT > 0 ? 0.6 : ready ? 0.42 + Math.sin(time * 7) * 0.12 : 0, 9, dt);
     this.aura.visible = u.k.value > 0.01; this.aura.scale.y = 1 + c * 1.6;
     this.light.position.set(t.x, y0 + 1.4, t.z);
     this.light.intensity = damp(this.light.intensity, live ? sf * 3 + (t.dashT > 0 ? 16 : 0) + k.cast * c * 55 + (ult ? 26 : 0) : 0, 12, dt);
@@ -382,7 +384,7 @@ export class Stage {
 
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 220);
     this.camPos = new THREE.Vector3(0, 40, 40); this.look = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.lk = new THREE.Vector3();
-    this.trauma = 0; this.hype = 0; this.mode = 'battle'; this.fov = 42; this.kick = 0; this.energy = 0; this.eHex = 0xffd21f;
+    this.trauma = 0; this.hype = 0; this.clash = null; this.mode = 'battle'; this.fov = 42; this.kick = 0; this.energy = 0; this.eHex = 0xffd21f;
     this.fx = { blur: 0, lines: 0, dark: 0, flash: 0 }; this.focus = new THREE.Vector3();
 
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
@@ -476,6 +478,21 @@ export class Stage {
         P.burst(x, y + 0.5, z, 210, 21, 0xff5512, { life: 1.1, size: 1.2, k: 1.6, grav: -1, drag: 3.4, up: 1.1 }); P.burst(x, y + 0.5, z, 120, 30, 0xffc04a, { life: 1.3, size: 0.35, k: 3, up: 0.9 });
         K.spray(x, y + 0.5, z, 280, 38, 0xffa53a, { up: 0.9, life: 1.1 });
         this.boom(x, y + 3, z, 0xff8a3a, 1700); this.punch(x, y, z, { blur: 0.17, lines: 1, flash: 0.45, hex: 0xffb060, kick: 7 }); this.shake(1); this.hype = 1; break;
+      case 'clash':
+        G.sphere(x, y + 0.8, z, 6, 0xffe1a8, 0.45); G.flash(x, y + 0.9, z, 10, 0xffffff, 0.3); G.ground(RING, x, z, 9, 0xffe1a8, 0.55); G.ground(CRACK, x, z, 5, 0xffa040, 2.4, { hex2: 0xffffff });
+        K.spray(x, y + 0.7, z, 170, 30, 0xffcf6a, { up: 0.8, life: 0.9 }); this.boom(x, y + 2, z, 0xffffff, 900);
+        this.punch(x, y + 0.8, z, { blur: 0.12, lines: 0.9, flash: 0.25, hex: 0xffe6b0, kick: 5 }); this.shake(0.75); break;
+      case 'mash': {
+        const s = e.i ? 0 : Math.PI, c = PCOL[e.i];
+        K.spray(x, y + 0.75, z, 16, 24, c, { ang: e.n + s + Math.PI, spread: 0.5, up: 0.5, life: 0.4, k: 4 });
+        P.burst(x, y + 0.75, z, 7, 9, c, { life: 0.35, size: 0.5 }); G.flash(x, y + 0.8, z, 2.2, c, 0.12); this.tops[e.i].jolt(Math.cos(e.n + s + Math.PI), Math.sin(e.n + s + Math.PI), 0.22); break;
+      }
+      case 'clashEnd': {
+        const c = e.i < 0 ? 0xffffff : PCOL[e.i], a = e.n + (e.i === 1 ? Math.PI : 0);
+        G.sphere(x, y + 0.7, z, 8, c, 0.5); G.flash(x, y + 1, z, 11, 0xffffff, 0.3); G.ground(RING, x, z, 12, c, 0.7); G.ground(RING, x, z, 7, 0xffffff, 0.45, { delay: 0.05 }); G.ground(CRACK, x, z, 6, c, 1.6, { hex2: 0xffffff });
+        K.spray(x, y + 0.7, z, 240, 38, 0xffd27a, { ang: a, spread: e.i < 0 ? Math.PI : 0.9, up: 0.7, life: 1 }); P.burst(x, y + 0.7, z, 130, 22, c, { life: 0.9, size: 0.7 });
+        this.boom(x, y + 3, z, c, 1500); this.punch(x, y, z, { blur: 0.16, lines: 1, flash: 0.35, hex: c, kick: 7 }); this.shake(1); break;
+      }
       case 'slash': {
         const o = view.tops[1 - e.i];
         this.shake(0.22);
@@ -543,6 +560,17 @@ export class Stage {
     }
   }
 
+  // Düello sürerken temas noktasından kesintisiz kıvılcım ve enerji
+  clashFx(view, dt) {
+    const [a, b] = view.tops, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, y = (a.y + b.y) / 2 + 0.75, n = Math.atan2(b.z - a.z, b.x - a.x), q = 1 - view.clash[0] / 2.4;
+    this.focus.set(x, y, z);
+    for (const s of [1, -1]) this.sparks.spray(x, y, z, count(150 + q * 200, dt), 17 + q * 14, 0xffc45a, { ang: n + s * Math.PI / 2, spread: 0.55, up: 0.6, life: 0.5, k: 3.6 });
+    view.tops.forEach((t, i) => { for (let k = count(70 + q * 110, dt); k--;) this.parts.gather(this.tops[i].group, 3.6, rand(0.25, 0.45), rand(0.15, 0.35), i ? 0x19d3c5 : 0xff4a2b, 2); });
+    if (count(9, dt)) this.shapes.flash(x, y, z, 1.6 + q * 1.8, 0xfff0c8, 0.13);
+    if (count(3.5, dt)) this.shapes.ground(RING, x, z, 3.5 + q * 3, 0xffe1a8, 0.4);
+    this.boom(x, y + 1, z, 0xffd28a, 150 + q * 220); this.shake(0.26 + q * 0.2); this.hype = 1;
+  }
+
   // Ultimate ateşlenme anı
   release(e, view, T, y) {
     const { x, z } = e, P = this.parts, K = this.sparks, G = this.shapes;
@@ -563,10 +591,12 @@ export class Stage {
     let caster = -1, follow = 3.4;
 
     if (this.mode === 'select') {
+      this.clash = null;
       const x = asp < 0.9 ? 1.2 : Math.min(4.2, 2.4 * asp), s = asp < 0.9 ? 0.68 : 1.35;
       picks.forEach((k, i) => { this.tops[i].setKind(k); this.tops[i].showcase(i ? x : -x, 7.6, 0, s, dt, time); });
       goal.set(0, 11.2, 11); lk.set(0, asp < 0.9 ? 6.6 : 6.7, 0);
     } else {
+      this.clash = view.clash && view.phase === 'battle' ? view.tops : null;
       view.tops.forEach((t, i) => {
         if (dt > 0.0005) { this.vy[i] = damp(this.vy[i], (t.y - this.py[i]) / dt, 14, dt); this.py[i] = t.y; }
         this.tops[i].setKind(t.kind); this.tops[i].update(t, dt, time);
@@ -579,6 +609,11 @@ export class Stage {
         const q = (15.5 + Math.min(1, d / 25) * 15.5) * Math.max(1, narrow * 0.82);
         goal.set(mx * 0.75, q * 1.02, q * 0.88 + mz * 0.7); lk.set(mx * 0.82, 0.9, mz * 0.8 + 0.5);
         const hi = Math.max(a.y, b.y); if (hi > 4) { lk.y += (hi - 4) * 0.5; goal.y += (hi - 4) * 0.7; goal.z += (hi - 4) * 1.5; follow = 5; }
+        if (this.clash) {
+          // Düelloda yakın plan, iki topacın yanından
+          const l = d || 1, zz = 11.5 * Math.max(1, narrow * 0.8), px = -(b.z - a.z), pz = b.x - a.x, s = pz < 0 ? -1 : 1, pl = Math.hypot(px, pz) || l, w = Math.sin(time * 1.3) * 0.25;
+          goal.set(mx + (px * s / pl + w) * zz, a.y + zz * 0.55, mz + pz * s / pl * zz); lk.set(mx, a.y + 0.6, mz); follow = 5;
+        }
         if (caster >= 0) {
           const t = view.tops[caster], c = 1 - t.cast / CAST, zz = (14.5 - ease(Math.max(0, c)) * 3) * Math.max(1, narrow * 0.8), an = (caster ? -1 : 1) * (0.55 - c * 0.5);
           goal.set(t.x + Math.sin(an) * zz, t.y + zz * 0.62, t.z + Math.cos(an) * zz); lk.set(t.x, t.y + 1.5, t.z); follow = 5.5;
@@ -599,6 +634,7 @@ export class Stage {
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
 
+    if (this.clash) this.clashFx(view, dt);
     this.parts.update(dt); this.sparks.update(dt); this.shapes.update(dt, time, cam); this.bolts.update(dt, cam);
     for (const l of this.flashes) l.intensity *= Math.exp(-dt * 11);
     this.hype *= Math.exp(-dt * 0.8);
@@ -611,11 +647,11 @@ export class Stage {
     this.arena.update(time, this.hype, this.energy, this.eHex, this.parts.mat.uniforms.h.value);
 
     const X = this.fx, U = this.impact.uniforms;
-    X.dark = damp(X.dark, caster >= 0 ? 1 : 0, 6, dt);
+    X.dark = damp(X.dark, caster >= 0 ? 1 : this.clash ? 0.8 : 0, 6, dt);
     if (caster >= 0) this.focus.copy(this.tops[caster].group.position).add(this.v3.set(0, 1.5, 0));
     this.v3.copy(this.focus).project(cam);
     U.ctr.value.set(this.v3.x * 0.5 + 0.5, this.v3.y * 0.5 + 0.5);
-    U.blur.value = X.blur; U.lines.value = Math.min(1, X.lines + (caster >= 0 ? 0.22 * X.dark : 0)); U.dark.value = X.dark; U.flash.value = X.flash; U.t.value = time;
+    U.blur.value = X.blur; U.lines.value = Math.min(1, X.lines + (caster >= 0 || this.clash ? 0.22 * X.dark : 0)); U.dark.value = X.dark; U.flash.value = X.flash; U.t.value = time;
     if (caster >= 0) U.tint.value.setHex(TOPS[view.tops[caster].kind].color);
     this.impact.enabled = X.blur > 0.002 || X.lines > 0.01 || X.dark > 0.01 || X.flash > 0.005;
     X.blur *= Math.exp(-dt * 7); X.lines *= Math.exp(-dt * 5); X.flash *= Math.exp(-dt * 9);
