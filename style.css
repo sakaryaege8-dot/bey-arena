@@ -88,13 +88,27 @@ h1{font-size:clamp(84px,17vw,250px);line-height:.78;color:var(--yel);letter-spac
 #big small{display:block;font-size:.3em;line-height:1.2;margin-top:.2em}
 #big.show{animation:pop var(--d,1.2s) both}
 @keyframes pop{0%{opacity:0;transform:scale(1.7)}14%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.97)}}
+#clash{position:absolute;left:50%;bottom:9vh;transform:translateX(-50%);width:min(680px,88vw);text-align:center}
+#clash b{display:block;font-weight:800;font-style:italic;font-size:clamp(56px,9vw,120px);line-height:.9;color:var(--yel);text-shadow:0 5px 0 var(--ink);animation:throb .22s infinite alternate}
+@keyframes throb{to{transform:scale(1.06)}}
+.tug{position:relative;height:52px;margin-top:10px;background:var(--p1);border:4px solid var(--ink);overflow:hidden}
+#tug{position:absolute;inset:0;background:var(--p0);transform-origin:left;transform:scaleX(.5);transition:transform .09s linear;border-right:0}
+.tug u{position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff9}
+.tug span{position:absolute;top:0;line-height:44px;font-size:34px;font-weight:800;font-style:italic;color:#fff;text-shadow:0 2px 0 #0009}
+#c0{left:14px}#c1{right:14px}
+.tug.p{animation:jab .1s}
+@keyframes jab{50%{transform:scale(1.03,1.16)}}
+#clash p{font-size:26px;margin-top:10px;text-shadow:0 2px 4px #000}
+.ctime{height:7px;margin:8px auto 0;width:60%;background:#0c1216c9}
+.ctime i{display:block;height:100%;background:var(--yel);transform-origin:center}
+.touch #clash{bottom:auto;top:22vh}
 #launch{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);width:min(620px,86vw);text-align:center}
 .gauge{height:44px;background:linear-gradient(90deg,#24323a,#8a6a12 60%,var(--yel) 92%);position:relative;border:4px solid var(--ink)}
 .sweet{position:absolute;right:0;top:0;bottom:0;width:7%;background:var(--p0)}
 #needle{position:absolute;top:-12px;bottom:-12px;width:8px;margin-left:-4px;background:#fff;box-shadow:0 0 0 3px var(--ink)}
 #launch-tip{margin-top:18px;font-size:24px;text-shadow:0 2px 4px #000}
 #tips{position:absolute;bottom:18px;left:28px;right:28px;display:flex;justify-content:space-between;font-size:17px;color:var(--dim);text-shadow:0 1px 3px #000}
-[data-screen=end] #cut,[data-screen=end] #big,[data-screen=end] #launch{display:none}
+[data-screen=end] #cut,[data-screen=end] #clash,[data-screen=end] #big,[data-screen=end] #launch{display:none}
 #end{justify-content:flex-end;padding-bottom:9vh;background:linear-gradient(transparent 35%,#0c1216e6 75%)}
 #end h2{font-size:clamp(54px,9vw,120px)}
 
