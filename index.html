@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bey Arena</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffd21f'/><path d='M16 4l5 12-5 12-5-12z' fill='%230c1216'/></svg>">
-<link rel="stylesheet" href="style.css?v=f3f335tqptpq">
-<script type="importmap">{"imports":{"./js/arena.js":"./js/arena.js?v=f3f335tqptpq","./js/arenas.js":"./js/arenas.js?v=f3f335tqptpq","./js/audio.js":"./js/audio.js?v=f3f335tqptpq","./js/bot.js":"./js/bot.js?v=f3f335tqptpq","./js/env.js":"./js/env.js?v=f3f335tqptpq","./js/fx.js":"./js/fx.js?v=f3f335tqptpq","./js/input.js":"./js/input.js?v=f3f335tqptpq","./js/main.js":"./js/main.js?v=f3f335tqptpq","./js/model.js":"./js/model.js?v=f3f335tqptpq","./js/net.js":"./js/net.js?v=f3f335tqptpq","./js/scene.js":"./js/scene.js?v=f3f335tqptpq","./js/sim.js":"./js/sim.js?v=f3f335tqptpq","./js/tops.js":"./js/tops.js?v=f3f335tqptpq","./js/ults.js":"./js/ults.js?v=f3f335tqptpq","three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<link rel="stylesheet" href="style.css?v=7f6adatqr7sg">
+<script type="importmap">{"imports":{"./js/arena.js":"./js/arena.js?v=7f6adatqr7sg","./js/arenas.js":"./js/arenas.js?v=7f6adatqr7sg","./js/audio.js":"./js/audio.js?v=7f6adatqr7sg","./js/bot.js":"./js/bot.js?v=7f6adatqr7sg","./js/env.js":"./js/env.js?v=7f6adatqr7sg","./js/fx.js":"./js/fx.js?v=7f6adatqr7sg","./js/input.js":"./js/input.js?v=7f6adatqr7sg","./js/main.js":"./js/main.js?v=7f6adatqr7sg","./js/model.js":"./js/model.js?v=7f6adatqr7sg","./js/net.js":"./js/net.js?v=7f6adatqr7sg","./js/scene.js":"./js/scene.js?v=7f6adatqr7sg","./js/sim.js":"./js/sim.js?v=7f6adatqr7sg","./js/tops.js":"./js/tops.js?v=7f6adatqr7sg","./js/ults.js":"./js/ults.js?v=7f6adatqr7sg","three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body data-screen="menu">
 <canvas id="gl"></canvas>
@@ -64,7 +64,7 @@
     <p id="launch-tip"></p>
   </div>
   <div id="tips"></div>
-  <div id="touch"><div id="stick"><i></i></div><button id="t-special">Ulti</button><button id="t-dash">Saldır</button></div>
+  <div id="touch"><div id="stick"><i></i></div><button id="t-guard">Savun</button><button id="t-special">Ulti</button><button id="t-dash">Saldır</button></div>
 </section>
 
 <section id="end" class="screen panel">
@@ -82,12 +82,13 @@
     <li><b>2 puan</b> Rakibin zırhı biter ve parçalanır</li>
   </ul>
   <table>
-    <tr><th></th><th>Yön</th><th>Fırlat / Saldırı</th><th>Ultimate</th></tr>
-    <tr><td>Tek / online</td><td>WASD veya oklar</td><td>Boşluk</td><td>E</td></tr>
-    <tr><td>1. oyuncu</td><td>WASD</td><td>Boşluk</td><td>E</td></tr>
-    <tr><td>2. oyuncu</td><td>Oklar</td><td>K</td><td>L</td></tr>
+    <tr><th></th><th>Yön</th><th>Fırlat / Saldırı</th><th>Savunma</th><th>Ultimate</th></tr>
+    <tr><td>Tek / online</td><td>WASD veya oklar</td><td>Boşluk</td><td>Q</td><td>E</td></tr>
+    <tr><td>1. oyuncu</td><td>WASD</td><td>Boşluk</td><td>Q</td><td>E</td></tr>
+    <tr><td>2. oyuncu</td><td>Oklar</td><td>K</td><td>J</td><td>L</td></tr>
   </table>
   <p><b>Saldırı</b> rakibe kilitlenip çarpar ve bir saniye içinde yeniden dolar. Ters yöne basarak kullanırsan kaçarsın. <b>Ultimate</b> darbe alıp verdikçe dolar. Işını ve güneşi görünce kaç!</p>
+  <p><b>Savunma</b> darbeden hemen önce açılırsa <b>karşı vuruş</b> olur: hasar almazsın, rakip geri uçar ve sersemler. Biraz erken açarsan hasarın yarısından fazlasını keser. Boşa açarsan kısa süre saldıramaz ve daha çok hasar alırsın.</p>
   <p><b>Clash:</b> İkiniz tam aynı anda saldırıp kafa kafaya çarpışırsanız topaçlar kilitlenir. Saldırı tuşuna daha hızlı basan rakibini savurur.</p>
   <p>Hızlı vuran daha çok hasar verir. Açık arenada turuncu çizgili çıkışlara çok hızlı gidersen düşersin; kapalı arenada düşmek yok. <b>M</b> sesi kapatır, <b>Esc</b> duraklatır.</p>
   <form method="dialog"><button class="big">Anladım</button></form>
@@ -100,6 +101,6 @@
 <button id="mute" aria-label="Sesi aç veya kapat">Ses açık</button>
 
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=f3f335tqptpq"></script>
+<script type="module" src="js/main.js?v=7f6adatqr7sg"></script>
 </body>
 </html>
