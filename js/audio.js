@@ -94,6 +94,9 @@ export function sound(e) {
     case 'land': tone(120, 0.2, 0.3, 'sine', 50); break;
     case 'launch': hiss(0.35, 0.5, 700, 5000, 2); break;
     case 'dash': hiss(0.28, 0.42, 700, 4200, 1.2); tone(95, 0.2, 0.3, 'sine', 190); break;
+    case 'guard': tone(420, 0.22, 0.14, 'triangle', 880); hiss(0.18, 0.16, 1800, 4200, 3); break;
+    case 'block': tone(190, 0.22, 0.4, 'triangle', 95); tone(620, 0.16, 0.14, 'sine', 420); hiss(0.1, 0.35, 1600, 700); break;
+    case 'parry': [1, 1.5, 2.02, 3.01, 4.2].forEach((m, k) => tone(1050 * m, 0.9 / (k * 0.5 + 1), 0.22 / (k * 0.4 + 1), k % 2 ? 'triangle' : 'sine')); tone(120, 0.4, 0.8, 'sine', 38); hiss(0.3, 0.7, 7000, 1500, 0.7); break;
     case 'cast': tone(70, 1.15, 0.3, 'sawtooth', 620); tone(140, 1.15, 0.16, 'square', 1240); hiss(1.15, 0.28, 250, 6500, 1.4); for (let k = 0; k < 9; k++) tone(500 + k * 130, 0.1, 0.05, 'triangle', 900 + k * 160, 0.1 + k * 0.11); break;
     case 'special':
       if (TOPS[e.v]?.id === 'drago') { tone(160, 2.3, 0.28, 'sawtooth', 90); tone(320, 2.3, 0.14, 'square', 210); for (let k = 0; k < 9; k++) hiss(0.34, 0.5, 2600, 1400, 0.7, k * 0.25); }

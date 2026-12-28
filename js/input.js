@@ -1,7 +1,7 @@
 // Klavye ve dokunmatik kontroller.
-const SOLO = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], dash: ['Space'], special: ['KeyE'] };
-const LEFT = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], dash: ['Space'], special: ['KeyE'] };
-const RIGHT = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], dash: ['KeyK'], special: ['KeyL'] };
+const SOLO = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], dash: ['Space'], special: ['KeyE'], guard: ['KeyQ'] };
+const LEFT = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], dash: ['Space'], special: ['KeyE'], guard: ['KeyQ'] };
+const RIGHT = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], dash: ['KeyK'], special: ['KeyL'], guard: ['KeyJ'] };
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 
 export class Input {
@@ -12,7 +12,7 @@ export class Input {
       for (const [i, m] of this.maps) {
         if (Object.values(m).some((a) => a.includes(e.code))) e.preventDefault();
         if (e.repeat) continue;
-        for (const a of ['dash', 'special']) if (m[a].includes(e.code)) onAction(i, a);
+        for (const a of ['dash', 'special', 'guard']) if (m[a].includes(e.code)) onAction(i, a);
       }
       this.keys.add(e.code);
     });
@@ -48,7 +48,7 @@ export class Input {
     pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); mv(e); });
     pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) mv(e); });
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
-    for (const a of ['dash', 'special']) document.getElementById('t-' + a).addEventListener('pointerdown', (e) => {
+    for (const a of ['dash', 'special', 'guard']) document.getElementById('t-' + a).addEventListener('pointerdown', (e) => {
       e.preventDefault(); if (this.active && this.maps[0]) this.onAction(this.maps[0][0], a);
     });
   }

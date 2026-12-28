@@ -14,6 +14,12 @@ export const CLASH_LEAD = 10;      // bu farka ulaşan erken kazanır
 const CLASH_SYNC = 0.12;           // iki saldırı en fazla bu kadar arayla başlamış olmalı (sn)
 const CLASH_HEAD = 14;             // ikisi de rakibine en az bu hızla gelmeli: kafa kafaya
 const CLASH_CD = 12;               // iki düello arasındaki en kısa süre
+export const GUARD_T = 0.5;         // kalkanın açık kaldığı süre
+export const PARRY_T = 0.18;       // ilk anlar: karşı vuruş
+export const GUARD_CD = 1.4;
+const PARRY_SPIN = 11;             // karşı vuruşun rakipten kopardığı dönüş (darbe şiddeti ayrıca eklenir)
+const CLASH_SPIN = 24;             // düelloyu kaybedenin dönüş kaybı
+const OPEN_T = 0.4;                // boşa giden savunmadan sonra açıkta kalma
 const HS = 0.6;                     // çarpışma hızını hasara çeviren ölçek
 export const GAPS = [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]; // çıkış ağızları
 export const GAP_HALF = 0.125;
@@ -38,10 +44,10 @@ const newTop = (kind) => ({
   kind, x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0,
   spin: 0, energy: 0, lock: 100,
   dashCd: 0, dashT: 0, special: 0, stun: 0, cast: 0,
-  aim: false, beam: 0, poison: 0, dashAge: 9, zig: 0, strike: 0, hitCd: 0,
+  aim: false, beam: 0, poison: 0, guard: 0, guardCd: 0, open: 0, blocked: false, last: null, dashAge: 9, zig: 0, strike: 0, hitCd: 0,
   launched: false, power: 0,
   state: 'wait',               // wait | play | stop | out | burst
-  mx: 0, mz: 0, wantDash: 0, wantSpecial: 0,
+  mx: 0, mz: 0, wantDash: 0, wantSpecial: 0, wantGuard: 0, guardLag: 0,
 });
 
 export class Sim {
@@ -79,6 +85,20 @@ export class Sim {
 
   dash(i) { if (this.clash) this.mash(i); else this.tops[i].wantDash = 0.15; }
   special(i) { if (!this.clash) this.tops[i].wantSpecial = 0.15; }
+
+  // lag: misafirin ekranı ne kadar geriden geliyor (sn). Savunma onun gördüğü ana göre sayılır.
+  guard(i, lag = 0) {
+    const t = this.tops[i], h = t.last;
+    if (this.clash || this.phase !== 'battle') return;
+    t.wantGuard = 0.1; t.guardLag = clamp(lag, 0, 0.3);
+    const gap = h ? h.t - (this.t - t.guardLag) : -1;
+    if (gap < 0 || !h.can || t.state !== 'play') return;
+    // Oyuncu kendi ekranında darbeden önce basmış: darbeyi geri al
+    const o = this.tops[1 - i], dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz) || 1, k = gap <= PARRY_T ? 1 : 0.55;
+    t.last = null; t.wantGuard = 0; t.guardCd = GUARD_CD;
+    t.spin += h.spin * k; t.lock += h.lock * k;
+    if (k === 1 && o.state === 'play') this.parry(i, dx / d, dz / d, h.v, h.lock / DL); else this.emit('block', i, t.x + dx / d * TR, t.z + dz / d * TR, h.v, Math.atan2(dz, dx));
+  }
 
   launch(i, power) {
     const t = this.tops[i];
@@ -155,14 +175,18 @@ export class Sim {
     const fight = this.phase === 'battle' && t.state === 'play' && o.state === 'play';
     if (!fight) t.cast = t.special = 0;
     const wasCast = t.cast, wasSpecial = t.special;
-    for (const k of ['dashCd', 'dashT', 'special', 'stun', 'cast', 'hitCd', 'wantDash', 'wantSpecial']) t[k] = Math.max(0, t[k] - dt);
+    for (const k of ['dashCd', 'dashT', 'special', 'stun', 'cast', 'hitCd', 'guardCd', 'open', 'wantDash', 'wantSpecial', 'wantGuard']) t[k] = Math.max(0, t[k] - dt);
+    if (t.guard > 0) {
+      t.guard = fight ? Math.max(0, t.guard - dt) : 0;
+      if (t.guard <= 0 && fight && !t.blocked) t.open = OPEN_T;
+    }
     if (wasCast > 0 && t.cast <= 0) this.release(i);
     if (t.poison > 0) { t.poison = fight ? Math.max(0, t.poison - dt) : 0; this.hurt(i, 0.75 * dt, 1.25 * dt); }
 
     const sf = t.spin / 100, r = Math.hypot(t.x, t.z);
     const dx = o.x - t.x, dz = o.z - t.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     // Çanak eğimi: her zaman merkeze çeker
-    let ax = -1.95 * t.x, az = -1.95 * t.z, drag = t.state === 'stop' ? 3 : t.dashT > 0 ? 0.5 : 1.55;
+    let ax = -1.95 * t.x, az = -1.95 * t.z, drag = t.state === 'stop' ? 3 : t.dashT > 0 ? 0.5 : t.guard > 0 ? 3 : 1.55;
 
     if (t.cast > 0) { ax = az = 0; drag = 7; } else if (t.state === 'play') {
       // Dönüşün yarattığı doğal yörünge
@@ -171,12 +195,13 @@ export class Sim {
         ax += (-t.z / r) * sw; az += (t.x / r) * sw;
       }
       const ctrl = t.stun > 0 ? 0 : 0.35 + 0.65 * Math.min(1, sf * 1.4);
-      let acc = S.accel * ctrl;
+      let acc = S.accel * ctrl * (t.guard > 0 || t.open > 0 ? 0.55 : 1);
       // Ters yöne basınca kenarları yere basar: keskin dönüş
       if (t.mx * t.vx + t.mz * t.vz < 0) acc *= 1.55;
       ax += t.mx * acc; az += t.mz * acc;
       if (this.phase === 'battle') {
-        if (t.wantDash > 0 && t.dashCd <= 0 && t.stun <= 0) this.doDash(i, ux, uz);
+        if (t.wantGuard > 0 && t.guardCd <= 0 && t.stun <= 0 && t.dashT <= 0 && t.special <= 0 && fight) this.doGuard(i);
+        if (t.wantDash > 0 && t.dashCd <= 0 && t.stun <= 0 && t.guard <= 0 && t.open <= 0) this.doDash(i, ux, uz);
         if (t.wantSpecial > 0 && t.energy >= 100 && t.stun <= 0 && fight) this.doSpecial(i);
       }
       if (t.dashT > 0 && t.aim) this.steerDash(t, S, ux, uz, dt);
@@ -232,6 +257,26 @@ export class Sim {
     if (vn > 0) { t.vx -= nx * vn * 1.75; t.vz -= nz * vn * 1.75; }
   }
 
+  // Savunma: kısa süreli kalkan. Tam zamanında açılırsa darbeyi geri çevirir.
+  doGuard(i) {
+    const t = this.tops[i];
+    t.guard = GUARD_T - t.guardLag; t.guardCd = GUARD_CD; t.wantGuard = 0; t.blocked = false; t.open = 0;
+    this.emit('guard', i, t.x, t.z, 0);
+  }
+
+  // Karşı vuruş: i savunan, (nx, nz) saldırana doğru
+  parry(i, nx, nz, v, dmg) {
+    const t = this.tops[i], o = this.tops[1 - i];
+    t.guard = t.open = 0; t.blocked = true; t.guardCd = 0.5; t.dashCd = 0; t.hitCd = 0.12;
+    t.energy = Math.min(100, t.energy + 14);
+    t.vx = -nx * 3; t.vz = -nz * 3;
+    o.vx = nx * 25; o.vz = nz * 25; o.dashT = 0; o.dashCd = Math.max(o.dashCd, 0.9);
+    o.stun = Math.max(o.stun, 0.6);
+    this.hurt(1 - i, PARRY_SPIN + dmg * 0.55 * DS, dmg * 0.55 * DL);
+    this.freezeCd = 0; this.stop(0.11);
+    this.emit('parry', i, t.x + nx * TR, t.z + nz * TR, v, Math.atan2(nz, nx));
+  }
+
   // Normal saldırı: her topacın atılışı farklı
   doDash(i, ux, uz) {
     const t = this.tops[i], S = TOPS[t.kind], K = S.skill, l = Math.hypot(t.mx, t.mz);
@@ -275,7 +320,7 @@ export class Sim {
   // Ultimate: önce enerji toplama, sonra release()
   doSpecial(i) {
     const t = this.tops[i];
-    t.energy = 0; t.wantSpecial = 0; t.dashT = 0; t.cast = CAST;
+    t.energy = 0; t.wantSpecial = 0; t.dashT = t.guard = t.open = 0; t.cast = CAST;
     this.emit('cast', i, t.x, t.z, t.kind);
   }
 
@@ -381,7 +426,8 @@ export class Sim {
 
   ultHit(i, spin, lock) {
     const t = this.tops[i], S = TOPS[t.kind];
-    const k = (t.cast > 0 ? 0.4 : 1) / S.def;
+    if (t.guard > 0) t.blocked = true;
+    const k = (t.cast > 0 ? 0.4 : t.guard > 0 ? 0.6 : 1) / S.def;
     this.hurt(i, spin * k, lock * k);
   }
 
@@ -415,7 +461,14 @@ export class Sim {
     const T = [a, b], V = [Math.max(0, va), Math.max(0, vb)];
     const S = T.map((t) => TOPS[t.kind]);
     const lunge = T.map((t) => t.dashT > 0);
-    const m = T.map((t, i) => S[i].mass * (t.cast > 0 ? 4 : lunge[i] ? 1.5 : 1));
+    for (let i = 0; i < 2; i++) {
+      const j = 1 - i, s = i ? -1 : 1;
+      if (T[i].guard > GUARD_T - PARRY_T && T[j].guard <= 0 && T[j].cast <= 0 && (lunge[j] || V[j] > 12)) {
+        this.parry(i, nx * s, nz * s, closing, (V[j] * HS * 0.62 + closing * HS * 0.1) * S[j].atk * (lunge[j] ? S[j].skill.atk : 1));
+        return;
+      }
+    }
+    const m = T.map((t, i) => S[i].mass * (t.cast > 0 ? 4 : t.guard > 0 ? 2.2 : lunge[i] ? 1.5 : 1));
 
     // Dönen kenarlar birbirini fazladan iter; atılan taraf rakibi savurur
     let kick = 2.5 + 5 * (a.spin + b.spin) / 200;
@@ -437,8 +490,14 @@ export class Sim {
       if (lunge[i] && S[i].id === 'gunes') dmg *= 0.7;
       // Art arda sürtünmeler tam hasar vermesin
       if (t.hitCd > 0) dmg *= 0.35;
+      const guarded = t.guard > 0;
+      if (guarded) {
+        dmg *= 0.45;
+        if (closing > 8) { if (!t.blocked) this.emit('block', i, (a.x + b.x) / 2, (a.z + b.z) / 2, closing, i ? Math.atan2(-nz, -nx) : Math.atan2(nz, nx)); t.blocked = true; }
+      } else if (t.open > 0) dmg *= 1.3;
+      if (lunge[j] || V[j] > 12) t.last = { t: this.t, v: closing, spin: Math.min(t.spin, dmg * DS), lock: Math.min(t.lock, dmg * DL), can: !guarded && t.guardCd <= 0 && t.stun <= 0 && !lunge[i] && t.special <= 0 && t.cast <= 0 };
       this.hurt(i, dmg * DS, dmg * DL);
-      if (lunge[j] && closing > 14) {
+      if (!guarded && lunge[j] && closing > 14) {
         if (S[j].id === 'serap' || S[j].id === 'ayejder') { const st = Math.min(1.2, t.spin); this.hurt(i, st, 0); o.spin = Math.min(100, o.spin + st); }
         if (S[j].id === 'kobra') t.poison = Math.max(t.poison, 2.6);
       }
@@ -488,13 +547,13 @@ export class Sim {
     this.tops.forEach((t, i) => {
       const s = i ? 1 : -1;
       t.dashCd = 0.6; t.dashAge = 9; t.wantDash = t.wantSpecial = 0;
-      if (w < 0) { t.vx = nx * s * 20; t.vz = nz * s * 20; this.ultHit(i, 2, 4); } else if (i === w) {
+      if (w < 0) { t.vx = nx * s * 20; t.vz = nz * s * 20; this.ultHit(i, 6, 4); } else if (i === w) {
         t.vx = -nx * s * 8; t.vz = -nz * s * 8;
         t.energy = Math.min(100, t.energy + 22); t.spin = Math.min(100, t.spin + 3);
       } else {
         const k = 0.75 + 0.25 * Math.min(1, Math.abs(lead) / CLASH_LEAD);
         t.vx = nx * s * 36 * k; t.vz = nz * s * 36 * k; t.stun = 0.4;
-        this.ultHit(i, 8 * k, 15 * k);
+        this.ultHit(i, CLASH_SPIN * k, 15 * k);
       }
     });
     this.emit('clashEnd', w, x, z, Math.abs(lead), Math.atan2(nz, nx));
@@ -529,7 +588,7 @@ export class Sim {
       clash: this.clash ? [this.clash.t, ...this.clash.n] : null,
       tops: this.tops.map((t) => ({
         kind: t.kind, x: t.x, y: t.y, z: t.z, vx: t.vx, vz: t.vz, spin: t.spin, energy: t.energy, lock: t.lock,
-        dashCd: t.dashCd, dashT: t.dashT, special: t.special, stun: t.stun, cast: t.cast, beam: t.beam, poison: t.poison, state: t.state, launched: t.launched,
+        dashCd: t.dashCd, dashT: t.dashT, special: t.special, stun: t.stun, cast: t.cast, guard: t.guard, guardCd: t.guardCd, open: t.open, beam: t.beam, poison: t.poison, state: t.state, launched: t.launched,
       })),
     };
   }
@@ -538,7 +597,7 @@ export class Sim {
 // ---- Ağ için küçük paketler ----
 const PH = ['ready', 'launch', 'battle', 'roundEnd', 'matchEnd'];
 const ST = ['wait', 'play', 'stop', 'out', 'burst'];
-const NUM = ['kind', 'x', 'y', 'z', 'vx', 'vz', 'spin', 'energy', 'lock', 'dashCd', 'dashT', 'special', 'stun', 'cast', 'beam', 'poison'];
+const NUM = ['kind', 'x', 'y', 'z', 'vx', 'vz', 'spin', 'energy', 'lock', 'dashCd', 'dashT', 'special', 'stun', 'cast', 'beam', 'poison', 'guard', 'guardCd', 'open'];
 const rd = (v) => Math.round(v * 1000) / 1000;
 
 export const pack = (v) => [PH.indexOf(v.phase), rd(v.t), v.round, v.score, v.winner,

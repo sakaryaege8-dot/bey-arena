@@ -1,5 +1,5 @@
 // PeerJS üstünden doğrudan tarayıcıdan tarayıcıya bağlantı.
-const PREFIX = 'bey-arena-tr-v6-';
+const PREFIX = 'bey-arena-tr-v7-';
 const ABC = 'ABCDEFGHJKMNPRSTUVYZ23456789';
 const TEXT = {
   'peer-unavailable': 'Bu kodla açık bir oda bulunamadı.',

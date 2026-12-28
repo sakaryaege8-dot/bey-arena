@@ -1,4 +1,4 @@
-import { R, gauge } from './sim.js';
+import { R, TR, gauge } from './sim.js';
 
 // Basit ama kenara dikkat eden rakip
 export class Bot {
@@ -43,8 +43,17 @@ export class Bot {
     if (r > R * (sim.closed ? 0.8 : 0.66)) { mx -= (t.x / r) * 1.3; mz -= (t.z / r) * 1.3; }
     sim.move(this.i, mx, mz);
 
+    // Gelen saldırıyı bazen okur ve çarpmadan hemen önce kalkan açar
+    if (o.dashAge < (this.seen ?? 9)) this.read = rnd() < 0.42 * this.skill ? 0.04 + rnd() * 0.36 : 0;
+    this.seen = o.dashAge;
+    if (this.read && o.dashT > 0) {
+      const dd = Math.hypot(o.x - t.x, o.z - t.z) || 1, vc = ((t.x - o.x) * (o.vx - t.vx) + (t.z - o.z) * (o.vz - t.vz)) / dd;
+      if (vc > 10 && (dd - TR * 2) / vc < this.read) { sim.guard(this.i); this.read = 0; }
+    }
+    const wary = o.guard > 0 ? 0.25 : o.open > 0 ? 3 : 1;   // kalkana saldırmaz, açığı cezalandırır
+
     const outward = (t.x * mx + t.z * mz) / (r || 1);
-    if (this.plan === 'attack' && d < 13 && d > 3 && t.dashCd <= 0 && !(!sim.closed && r > R * 0.7 && outward > 0.4) && rnd() < 3.2 * this.skill * dt) sim.dash(this.i);
+    if (this.plan === 'attack' && d < 13 && d > 3 && t.dashCd <= 0 && !(!sim.closed && r > R * 0.7 && outward > 0.4) && rnd() < 3.2 * wary * this.skill * dt) sim.dash(this.i);
     if (t.energy >= 100 && d < 10 && rnd() < 1.8 * this.skill * dt) sim.special(this.i);
   }
 }

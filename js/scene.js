@@ -7,7 +7,7 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TOPS } from './tops.js';
-import { bowlY, R, CAST } from './sim.js';
+import { bowlY, R, CAST, GUARD_T, PARRY_T } from './sim.js';
 import { buildTop, bladeOf, giantSword } from './model.js';
 import { buildArena } from './arena.js';
 import { Snake, Beam, Mirage, sunMesh } from './ults.js';
@@ -62,6 +62,14 @@ class TopView {
       fragmentShader: 'varying vec2 u;uniform vec3 c;uniform float k,t;void main(){float s=.5+.5*sin(u.x*37.7+t*16.+u.y*5.),z=.5+.5*sin(u.x*62.8-t*11.+sin(u.y*9.-t*12.)*1.5);float a=pow(clamp(1.-u.y,0.,1.),1.6)*(.25+.5*s+.45*z*z)*k;gl_FragColor=vec4(c*1.15*a,a);}',
     }));
     this.group.add(this.aura);
+
+    // Savunma kalkanı: petekli yarım küre, karşı vuruş anında bembeyaz
+    this.shield = new THREE.Mesh(new THREE.SphereGeometry(2.05, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.ShaderMaterial({
+      ...ADD, uniforms: { c: { value: new THREE.Color(PCOL[i]) }, k: { value: 0 }, w: { value: 0 }, t: { value: 0 } },
+      vertexShader: 'varying vec3 p,n,v;void main(){p=position;vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-m.xyz;gl_Position=projectionMatrix*m;}',
+      fragmentShader: 'varying vec3 p,n,v;uniform vec3 c;uniform float k,w,t;float hx(vec2 q){vec2 s=vec2(1.,1.732);vec2 a=mod(q,s)-s*.5,b=mod(q-s*.5,s)-s*.5;vec2 g=dot(a,a)<dot(b,b)?a:b;g=abs(g);return max(dot(g,vec2(.5,.866)),g.x);}void main(){float f=pow(clamp(1.-abs(dot(normalize(n),normalize(v))),0.,1.),2.);float a=atan(p.z,p.x);float e=smoothstep(.4,.49,hx(vec2(a*3.183,p.y*2.2)));float s=.5+.5*sin(p.y*5.-t*14.);float q=(f*.9+e*(.22+.3*s)+.05)*k*(1.+w*.8);gl_FragColor=vec4(mix(c,vec3(1.),w*.75)*q,q);}',
+    }));
+    this.shield.position.y = 0.45; this.shield.visible = false; this.group.add(this.shield);
 
     // Enerji toplama: jiroskop halkaları, zemin mührü, ışık sütunu
     this.gyro = [0, 1, 2].map((k) => {
@@ -120,6 +128,7 @@ class TopView {
 
   hideFx() {
     for (const m of [this.sigil, this.glow, ...this.gyro, ...this.ghosts, this.moonM, this.sun, this.snake.g, this.beam.g, this.mirage.g, this.blades, this.sweep, this.sword, this.wings, ...this.spirits.map((q) => q.m)]) m.visible = false;
+    this.shield.visible = false;
     for (const q of this.spirits) q.t.clear();
     for (const q of [...this.tips, ...this.claws]) q.clear();
     this.light.intensity = 0; this.aura.visible = false; this.trail.m.visible = false;
@@ -183,12 +192,15 @@ class TopView {
       this.lean.rotation.set(rx, 0, rz); this.lean.position.y = ly;
     }
 
+    const gu = this.shield.material.uniforms, up = live && t.guard > 0;
+    gu.k.value = damp(gu.k.value, up ? 1 : 0, up ? 40 : 14, dt); gu.w.value = up && t.guard > GUARD_T - PARRY_T ? 1 : damp(gu.w.value, 0, 16, dt); gu.t.value = time;
+    this.shield.visible = live && gu.k.value > 0.02; this.shield.scale.setScalar(up ? 0.8 + 0.2 * gu.k.value : 1.25 - 0.25 * gu.k.value);
     const g = floorY(t.x, t.z), y0 = t.y + this.lean.position.y;
     this.blur.visible = live;
     this.blur.material.uniforms.k.value = 0.25 + sf * 0.7 + Math.min(0.9, sp / 40) + k.cast + k.sp * 0.6; this.blur.material.uniforms.t.value = this.angle * 1.5;
     this.ring.visible = live; this.ring.position.y = g - t.y + 0.12;
     this.ring.rotation.set(-t.z * 0.021, 0, t.x * 0.021);
-    this.ring.material.color.setHex(t.stun > 0 ? 0x9aa7ad : PCOL[this.i]); this.ring.material.opacity = 1 - k.cast * 0.8;
+    this.ring.material.color.setHex(t.stun > 0 ? 0x9aa7ad : t.open > 0 && time % 0.12 < 0.06 ? 0xffffff : PCOL[this.i]); this.ring.material.opacity = 1 - k.cast * 0.8;
     const ready = live && t.energy >= 100 && !casting;
     const u = this.aura.material.uniforms; u.t.value = time;
     u.k.value = damp(u.k.value, casting ? 0.3 + c * 0.45 : S.clash ? 1.2 : ult ? 1.1 : t.dashT > 0 ? 0.6 : ready ? 0.42 + Math.sin(time * 7) * 0.12 : 0, 9, dt);
@@ -466,6 +478,18 @@ export class Stage {
         if (T.id === 'serap') for (let n = 0; n < 26; n++) P.add(x + rand(-1.4, 1.4), y + rand(0, 2), z + rand(-1.4, 1.4), 0, rand(-1, 2), 0, rand(0.2, 0.5), 0.26, n % 2 ? 0x14e0c8 : 0xffc63a, 2.4);
         if (T.id === 'kobra') P.burst(x, y + 0.3, z, 26, 6, 0x4dff2a, { life: 0.8, size: 0.7, k: 0.9, grav: -1 });
         this.shake(0.12); break;
+      }
+      case 'guard': G.ground(RING, x, z, 3, PCOL[e.i], 0.3); G.flash(x, y + 0.8, z, 2, PCOL[e.i], 0.14); break;
+      case 'block':
+        G.flash(x, y + 0.9, z, 3, PCOL[e.i], 0.2); K.spray(x, y + 0.8, z, 40, 18, 0xcfe8ff, { ang: e.n, spread: 1.1, up: 0.5, life: 0.4 });
+        this.shake(0.25); break;
+      case 'parry': {
+        const c = PCOL[e.i];
+        G.sphere(x, y + 0.8, z, 5.5, c, 0.45); G.sphere(x, y + 0.8, z, 3, 0xffffff, 0.3); G.flash(x, y + 0.9, z, 8, 0xffffff, 0.26);
+        G.ground(RING, x, z, 9, c, 0.55); G.ground(RING, x, z, 5, 0xffffff, 0.35, { delay: 0.05 });
+        K.spray(x, y + 0.8, z, 130, 38, 0xffffff, { ang: e.n, spread: 0.6, up: 0.45, life: 0.6, k: 4 }); K.spray(x, y + 0.8, z, 80, 22, c, { up: 0.8, life: 0.7 });
+        P.burst(x, y + 0.8, z, 50, 14, c, { life: 0.7, size: 0.5 }); this.tops[1 - e.i].jolt(Math.cos(e.n), Math.sin(e.n), 1.1);
+        this.boom(x, y + 2, z, 0xffffff, 800); this.punch(x, y + 0.8, z, { blur: 0.1, lines: 0.8, flash: 0.2, hex: c, kick: 4.5 }); this.shake(0.6); this.hype = 1; break;
       }
       case 'cast':
         G.ground(RING, x, z, 6, T.fx, 0.55, { from: 1.6 }); G.flash(x, y + 1, z, 3, T.fx2, 0.3);

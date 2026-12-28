@@ -1,4 +1,4 @@
-import { Sim, STEP, CLASH_T, CLASH_LEAD, COUNTDOWN, LAUNCH_TIME, gauge, pack, unpack, lerpView } from './sim.js';
+import { Sim, STEP, CLASH_T, CLASH_LEAD, COUNTDOWN, LAUNCH_TIME, GUARD_CD, gauge, pack, unpack, lerpView } from './sim.js';
 import { TOPS } from './tops.js';
 import { ARENAS, arenaOk } from './arenas.js';
 import { Bot } from './bot.js';
@@ -39,10 +39,11 @@ function toast(msg) {
 }
 
 let bigT;
-function big(text, small = '', dur = 1.2, color = '') {
+function big(text, small = '', dur = 1.2, color = '', mini = false) {
   const el = $('big');
   el.textContent = text;
   if (small) { const s = document.createElement('small'); s.textContent = small; el.append(s); }
+  el.classList.toggle('mini', mini);
   el.style.color = color; el.style.setProperty('--d', dur + 's');
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(bigT); bigT = setTimeout(() => el.classList.remove('show'), dur * 1000);
@@ -197,7 +198,7 @@ function onAction(i, a) {
     return;
   }
   if (view.phase !== 'battle') return;
-  if (mode === 'guest') net.send({ t: a }); else sim[a](i);
+  if (mode === 'guest') net.send(a === 'guard' ? { t: a, vt: view.t } : { t: a }); else sim[a](i);
 }
 
 // ---------- HUD ----------
@@ -205,13 +206,13 @@ const hud = [];
 function buildHud() {
   for (let i = 0; i < 2; i++) {
     const el = $('f' + i);
-    el.innerHTML = '<div class="pname"></div><div class="bar"><i></i><span>Dönüş</span></div><div class="bar lock"><i></i><span>Zırh</span></div><div class="bar en"><i></i><span class="leg"></span></div><div class="bar sk"><i></i><span></span></div>';
+    el.innerHTML = '<div class="pname"></div><div class="bar"><i></i><span>Dönüş</span></div><div class="bar lock"><i></i><span>Zırh</span></div><div class="bar en"><i></i><span class="leg"></span></div><div class="duo"><div class="bar sk"><i></i><span></span></div><div class="bar gd"><i></i><span>Savunma</span></div></div>';
     el.querySelector('.sk span').textContent = TOPS[picks[i]].skill.name;
     el.querySelector('.pname').textContent = names[i];
     hud[i] = { el, bars: el.querySelectorAll('.bar i'), leg: el.querySelector('.leg'), text: '' };
   }
-  const k = [['WASD', 'Boşluk', 'E'], ['Oklar', 'K', 'L']];
-  const line = (n, [m, d, s]) => `${n}${m} yön, ${d} saldırı, ${s} ultimate`;
+  const k = [['WASD', 'Boşluk', 'Q', 'E'], ['Oklar', 'K', 'J', 'L']];
+  const line = (n, [m, d, g, s]) => `${n}${m} yön, ${d} saldırı, ${g} savunma, ${s} ultimate`;
   $('tips').innerHTML = '';
   const rows = mode === 'local' ? k.map((x) => line('', x)) : [line('', k[0]), 'Esc: duraklat'];
   for (const r of rows) { const s = document.createElement('span'); s.textContent = r; $('tips').append(s); }
@@ -226,8 +227,9 @@ function drawHud() {
     if (!h) return;
     const spin = t.state === 'wait' ? 1 : t.spin / 100;
     const cd = 1 - t.dashCd / TOPS[t.kind].skill.cd;
-    h.el.classList.toggle('hot', cd >= 1);
-    [spin, t.lock / 100, t.energy / 100, cd].forEach((v, k) => { h.bars[k].style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; });
+    const gd = 1 - t.guardCd / GUARD_CD;
+    h.el.classList.toggle('hot', cd >= 1); h.el.classList.toggle('safe', gd >= 1);
+    [spin, t.lock / 100, t.energy / 100, cd, gd].forEach((v, k) => { h.bars[k].style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; });
     const full = t.energy >= 100;
     h.el.classList.toggle('full', full);
     const text = full ? `${TOPS[t.kind].special} hazır!` : 'Ultimate';
@@ -279,6 +281,7 @@ function onEvent(e) {
   if (e.e === 'perfect') toast(`${names[e.i]}: kusursuz atış!`);
   if (e.e === 'mash') { const el = document.querySelector('.tug'); el.classList.remove('p'); void el.offsetWidth; el.classList.add('p'); }
   if (e.e === 'clashEnd') big(e.i < 0 ? 'BERABERE!' : `${names[e.i]} KAZANDI!`, '', 0.9, col);
+  if (e.e === 'parry') big('KARŞI VURUŞ!', '', 0.7, col, true);
   if (e.e === 'draw') big('BERABERE', 'Raund tekrar', 2.4);
   if (e.e === 'point') {
     const s = view.tops[1 - e.i].state;
@@ -331,6 +334,7 @@ function hostData(d) {
   if (d.t === 'mv' && Number.isFinite(d.x) && Number.isFinite(d.z)) sim.move(1, d.x, d.z);
   if (d.t === 'dash') sim.dash(1);
   if (d.t === 'special') sim.special(1);
+  if (d.t === 'guard') sim.guard(1, Number.isFinite(d.vt) ? sim.t - d.vt : 0);
   if (d.t === 'launch' && Number.isFinite(d.p)) sim.launch(1, d.p);
 }
 
